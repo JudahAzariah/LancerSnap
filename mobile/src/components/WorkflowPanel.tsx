@@ -127,6 +127,11 @@ export function WorkflowPanel({
     !isMine &&
     workflow.team_members.some((member) => member.id === myUserId);
   const note = statusNote.trim() || null;
+  // Resolving needs a note telling the student how (LS-22; US-10).
+  const resolving = workflow.next_statuses.includes('resolved');
+  const noteLabel = resolving
+    ? 'Resolution note for the student (needed to resolve)'
+    : 'Note for the student (optional)';
 
   return (
     <View style={styles.box}>
@@ -207,11 +212,15 @@ export function WorkflowPanel({
       {workflow.next_statuses.length > 0 && mode === 'idle' ? (
         <View>
           <Text style={styles.label} nativeID="status-note-label">
-            Note for the student (optional)
+            {noteLabel}
           </Text>
-          <Text style={styles.meta}>The student will see this note in their status history.</Text>
+          <Text style={styles.meta}>
+            {resolving
+              ? 'Say what was done. The student sees this with the Resolved status.'
+              : 'The student will see this note in their status history.'}
+          </Text>
           <TextInput
-            accessibilityLabel="Note for the student (optional)"
+            accessibilityLabel={noteLabel}
             accessibilityLabelledBy="status-note-label"
             maxLength={MAX_NOTE_LENGTH}
             multiline
@@ -224,7 +233,7 @@ export function WorkflowPanel({
             <View key={next} style={styles.gap}>
               <Button
                 busy={busy}
-                disabled={busy}
+                disabled={busy || (next === 'resolved' && !note)}
                 label={statusActionLabel(next)}
                 onPress={() =>
                   run(

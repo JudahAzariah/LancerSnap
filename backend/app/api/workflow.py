@@ -292,6 +292,9 @@ def update_status(
         raise _conflict(IN_REVIEW)
     if not is_allowed("staff", str(report["status"]), body.status):
         raise _conflict("That status change is not allowed for this report right now.")
+    if body.status == "resolved" and not body.note:
+        # The student is told how it was resolved (US-10, LS-22).
+        raise _invalid("Add a resolution note for the student.")
 
     db.execute(
         "update public.reports set status = %s::public.report_status where id = %s",

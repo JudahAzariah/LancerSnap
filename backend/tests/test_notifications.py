@@ -281,7 +281,7 @@ def notify_twice(client: TestClient, world: dict[str, Any]) -> None:
     client.post(
         f"/reports/{world['report']}/status",
         headers=auth_as(world["staff"]),
-        json={"status": "resolved"},
+        json={"status": "resolved", "note": "Replaced the bulb."},
     )
     deliver_all()
 

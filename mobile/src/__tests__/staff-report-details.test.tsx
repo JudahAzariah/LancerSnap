@@ -59,6 +59,8 @@ const REPORT: ReportDetails = {
   updated_at: '2026-11-18T17:44:00Z',
   note: 'Charger sparking',
   media_id: 'm-1',
+  resolution: null,
+  can_reopen: false,
   category: { name: 'Facilities / maintenance issue', source: 'ai_suggestion', uncertain: true },
   history: [
     { from_status: null, to_status: 'submitted', note: null, created_at: '2026-11-18T17:44:00Z' },
