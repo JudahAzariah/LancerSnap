@@ -213,6 +213,18 @@ Exact table names, column types, indexes, constraints, and relationships are to 
 - Produces aggregate report views by supported category, location, status, or time period.
 - Uses persisted report data as the basis for analytics rather than independent counters that can drift.
 
+**Report trends (LS-23):** `GET /admin/analytics` (administrators only) computes, on each request from `reports` and `status_history`:
+
+- report counts by status, category, location, and day, week, or month;
+- resolution-time figures: count, average, median, fastest, slowest;
+- how many reports were reopened.
+
+It can be filtered by submission date (inclusive UTC days), category, and location. A report belongs to the period in which it was submitted.
+
+**Resolution time** (project-owner decision, 2026-11-29) is the time from submission to the **first** time the report was marked `Resolved`. Reopening does not change it.
+
+The figures are descriptive only, with no predictions or forecasts (SDD §2.4).
+
 ## 6. Primary Data Flow
 
 1. The student authenticates and opens **Snap & Report**.

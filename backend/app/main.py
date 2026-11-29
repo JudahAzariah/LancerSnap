@@ -19,6 +19,7 @@ from app.api import (
     admin_routing,
     admin_users,
     analysis,
+    analytics,
     category,
     duplicates,
     health,
@@ -116,6 +117,7 @@ def create_app() -> FastAPI:
     app.include_router(me.router)
     app.include_router(admin_users.router)
     app.include_router(admin_routing.router)
+    app.include_router(analytics.router)
     app.include_router(reference.router)
     app.include_router(reference.admin_router)
     app.include_router(media.router)
