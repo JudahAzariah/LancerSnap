@@ -28,6 +28,7 @@ from app.api import (
     reports,
     review,
     staff,
+    workflow,
 )
 from app.config import Settings, get_settings
 from app.storage import storage_from_settings
@@ -100,6 +101,7 @@ def create_app() -> FastAPI:
     app.include_router(category.router)
     app.include_router(review.router)
     app.include_router(staff.router)
+    app.include_router(workflow.router)
     return app
 
 
