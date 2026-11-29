@@ -1,4 +1,4 @@
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,6 +16,7 @@ import { Button } from '@/components/Button';
 import { CategoryCorrection } from '@/components/CategoryCorrection';
 import { DuplicatePanel } from '@/components/DuplicatePanel';
 import { StatusBadge } from '@/components/StatusBadge';
+import { WorkflowPanel } from '@/components/WorkflowPanel';
 import { ApiError } from '@/lib/api';
 import { locationTypeLabel } from '@/report/locations';
 import { formatDateTime, statusDescription, statusLabel } from '@/report/status';
@@ -46,6 +47,9 @@ export default function ReportDetailsScreen() {
   // and can confirm or correct the category (LS-14, LS-19); students only see
   // the category (LS-13). The backend enforces this too.
   const showsAnalysis = profile.status === 'ready' && profile.profile.role !== 'student';
+  const me = profile.status === 'ready' ? profile.profile : null;
+  // Set when staff send the report to another team they are not on (LS-20).
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoadCount((count) => count + 1);
@@ -101,6 +105,19 @@ export default function ReportDetailsScreen() {
     );
   }
 
+  if (sentTo) {
+    return (
+      <View style={styles.centered}>
+        <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.value}>
+          {`Sent to ${sentTo}. It is now in that team's queue.`}
+        </Text>
+        <View style={styles.gap}>
+          <Button label="Back to the staff queue" onPress={() => router.replace('/staff')} />
+        </View>
+      </View>
+    );
+  }
+
   const { report } = state;
   return (
     <ScrollView
@@ -133,6 +150,19 @@ export default function ReportDetailsScreen() {
               <Text style={styles.value}>No category yet.</Text>
             </View>
           )}
+          {me ? (
+            <WorkflowPanel
+              myUserId={me.id}
+              onChanged={() => void load()}
+              onSentToAnotherTeam={(teamName) => {
+                // Administrators can still see it; staff may not.
+                if (me.role === 'administrator') void load();
+                else setSentTo(teamName);
+              }}
+              refreshKey={loadCount}
+              reportId={report.id}
+            />
+          ) : null}
           <CategoryCorrection
             current={report.category}
             onSaved={() => void load()}

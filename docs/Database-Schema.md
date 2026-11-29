@@ -19,6 +19,7 @@ The PostgreSQL schema for LancerSnap, as created by the migrations in
 | AI analysis | `ai_analyses` | One AI analysis attempt for a report. Advisory only. |
 | Duplicate candidates | `duplicate_candidates` | A suggestion that two reports may describe the same issue. |
 | Status history | `status_history` | One status change: from, to, who, when, optional note. |
+| Status history | `assignment_history` | One team or assignee change: from, to, who, when, optional staff-only note (LS-20). |
 | Notifications | `notifications` | One notification attempt for a student, with its delivery state. |
 
 ## Relationships
@@ -38,6 +39,7 @@ erDiagram
     reports ||--o{ ai_analyses : "analyzed by"
     reports ||--o{ duplicate_candidates : "may duplicate"
     reports ||--o{ status_history : records
+    reports ||--o{ assignment_history : "handled by"
     reports ||--o{ notifications : triggers
 ```
 
@@ -203,8 +205,9 @@ where id = (select id from auth.users where email = 'you@example.edu');
 - **Priority values** are `low`, `medium`, `high`. The SDD requires a
   recommended priority but does not name the levels; this is an implementation
   choice that can be changed by a later migration.
-- **`closed` exists as a status value only.** How a report reaches `closed`
-  is an open decision (SDD §6.4) to be made before LS-20.
+- **`closed` is reached from `resolved` by staff** (project-owner decision,
+  2026-11-28, for the SDD §6.4 open question). It is final. The full
+  transition table is in ARCHITECTURE.md §5.7 and `backend/app/workflow.py`.
 - **Teams and routing rules are unverified examples.**
   `20261119000000_example_routing.sql` (LS-16) seeds the five example teams
   named in SDD §1.3, each called "(example, unverified)", and four
@@ -273,6 +276,29 @@ not change the report's team or status, and a later AI result never overrides
 it. Duplicate decisions use the existing `PATCH /reports/{id}/duplicates/{id}`
 (LS-15) and never merge or change reports.
 
+## Assignment and status transitions (LS-20)
+
+Migration `20261128000000_assignment_history.sql` adds `assignment_history`.
+Endpoints, for administrators and staff on the report's team (others get 404,
+students 403):
+
+- `GET /reports/{id}/workflow`: status, team, assignee, allowed next statuses,
+  team members, and the assignment history.
+- `POST /reports/{id}/status` `{"status", "note"}`: only the transitions in
+  ARCHITECTURE.md §5.7; anything else is 409 and changes nothing. The note is
+  stored in `status_history` and **shown to the student**; who made the change
+  is not.
+- `PUT /reports/{id}/assignee` `{"user_id"}`: accept (yourself), assign to a
+  staff member on the report's team, or release (`null`). Recorded in
+  `assignment_history` only, never shown to the student.
+- `PUT /reports/{id}/team` `{"team_id", "note"}`: send to another active,
+  non-review team. The assignee is cleared and the status returns to
+  `assigned` (a `status_history` entry, without the staff-only note).
+
+Assignment and team changes are allowed only while the report is `assigned`,
+`in_progress`, or `reopened`. A report still in manual review (LS-17) must be
+routed from Manual review first (409).
+
 ## Applying migrations
 
 Migrations are plain SQL files, applied in filename order.
@@ -285,7 +311,7 @@ file once, in order.
 `supabase db push`.
 
 To confirm the schema is in place, run this in the SQL Editor. It should return
-12 rows, each with `rls_enabled = true`:
+13 rows, each with `rls_enabled = true`:
 
 ```sql
 select relname as table_name, relrowsecurity as rls_enabled

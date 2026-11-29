@@ -164,7 +164,21 @@ The actual CBU category-to-team mapping must be validated with CBU before produc
 - Records status history with the previous/new status, actor, timestamp, and optional staff update/resolution note.
 - Ensures unauthorized users cannot change report status.
 
-The SDD defines the statuses `Submitted`, `Assigned`, `In Progress`, `Resolved`, `Reopened`, and `Closed`. The distinction and exact transition rules for `Closed` remain an open implementation decision; do not silently choose semantics that change the approved workflow.
+The SDD defines the statuses `Submitted`, `Assigned`, `In Progress`, `Resolved`, `Reopened`, and `Closed`. The permitted transitions are one table in `backend/app/workflow.py` (LS-20), enforced by the backend for every change:
+
+| From | To | Who |
+| :--- | :--- | :--- |
+| (new) | Submitted | the student, by submitting |
+| Submitted | Assigned | the routing engine or a manual reviewer |
+| Assigned | In Progress | staff handling the report |
+| In Progress | Resolved | staff handling the report |
+| Resolved | Closed | staff handling the report |
+| Resolved | Reopened | the student who submitted it (LS-22) |
+| Reopened | In Progress | staff handling the report |
+
+"Staff handling the report" means staff on its assigned team, or an administrator. Sending a report to another team puts it back to `Assigned` for that team. Status changes are recorded in `status_history` (shown to the student, without who made them); team and assignee changes are recorded in the staff-only `assignment_history`.
+
+**`Closed` (decided by the project owner, 2026-11-28):** `Closed` is a distinct staff action after `Resolved`, made by staff handling the report. It is final: no transition leaves `Closed`, and a student can reopen a report only while it is `Resolved`.
 
 ### 5.8 Database and Protected Media Storage
 
@@ -268,7 +282,7 @@ The following decisions are intentionally not made by this file because the SDD 
 | OQ-06 | Notification provider | Keep the provider/channel replaceable until selected. |
 | OQ-07 | Production single sign-on | Do not claim or implement production CBU SSO without approval and access. |
 
-The SDD also leaves the exact `Closed` status semantics and transition rules open. Record the decision before implementing behavior that depends on it.
+The SDD left the exact `Closed` status semantics open; the project owner decided them on 2026-11-28 for LS-20 (§5.7).
 
 ## 11. Architecture Change Rules for AI Coding Agents
 

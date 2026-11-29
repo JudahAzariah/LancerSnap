@@ -36,6 +36,11 @@ jest.mock('@/staff/reportActions', () => ({
   reviewDuplicate: jest.fn(),
 }));
 jest.mock('@/auth/ProfileProvider', () => ({ useProfile: jest.fn() }));
+// The assignment and status panel is covered in staff-workflow.test.tsx.
+jest.mock('@/staff/workflow', () => ({
+  ...jest.requireActual('@/staff/workflow'),
+  fetchWorkflow: jest.fn(() => new Promise(() => {})),
+}));
 
 function signedInAs(role: Role) {
   jest.mocked(useProfile).mockReturnValue({
