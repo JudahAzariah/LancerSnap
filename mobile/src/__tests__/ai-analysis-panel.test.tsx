@@ -55,6 +55,8 @@ const REPORT: ReportDetails = {
   updated_at: '2026-11-18T17:32:39Z',
   note: null,
   media_id: null,
+  resolution: null,
+  can_reopen: false,
   category: null,
   history: [],
 };

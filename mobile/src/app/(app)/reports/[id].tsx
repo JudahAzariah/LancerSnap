@@ -15,6 +15,7 @@ import { AiAnalysisPanel } from '@/components/AiAnalysisPanel';
 import { Button } from '@/components/Button';
 import { CategoryCorrection } from '@/components/CategoryCorrection';
 import { DuplicatePanel } from '@/components/DuplicatePanel';
+import { ResolutionPanel } from '@/components/ResolutionPanel';
 import { StatusBadge } from '@/components/StatusBadge';
 import { WorkflowPanel } from '@/components/WorkflowPanel';
 import { ApiError } from '@/lib/api';
@@ -139,6 +140,12 @@ export default function ReportDetailsScreen() {
           <Text style={styles.body}>{statusDescription(report.status)}</Text>
         )}
       </View>
+
+      <ResolutionPanel
+        isStudent={!showsAnalysis}
+        onReopened={(reopened) => setState({ status: 'ready', report: reopened })}
+        report={report}
+      />
 
       {/* Near the top, so it is seen without scrolling past the photo. */}
       {report.category ? <CategoryField category={report.category} /> : null}

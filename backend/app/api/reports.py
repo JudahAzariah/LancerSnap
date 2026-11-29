@@ -31,6 +31,7 @@ from app.config import get_settings
 from app.db import Db
 from app.notifications import NotifierDep, commit_and_notify, record_status_change
 from app.storage import ALLOWED_CONTENT_TYPES, MAX_UPLOAD_BYTES, Storage, StorageError
+from app.workflow import is_allowed
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -190,6 +191,11 @@ class ReportCategory(BaseModel):
     uncertain: bool
 
 
+class Resolution(BaseModel):
+    note: str | None
+    resolved_at: datetime
+
+
 class ReportDetails(ReportSummary):
     note: str | None
     # The report's photo, viewable through GET /media/{id}/url.
@@ -198,6 +204,10 @@ class ReportDetails(ReportSummary):
     category: ReportCategory | None
     # Oldest first. Who made each change is not shown to the student.
     history: list[StatusChange]
+    # How it was resolved, while it is Resolved or Closed (LS-22, US-10).
+    resolution: Resolution | None
+    # Whether the caller may reopen it now: only its submitter, only while Resolved.
+    can_reopen: bool
 
 
 _SUMMARY_COLUMNS = """
@@ -283,7 +293,20 @@ def get_report(report_id: UUID, profile: CurrentProfile, db: Db) -> ReportDetail
         media_id=media["id"] if media else None,
         category=_report_category(db, report_id),
         history=[StatusChange(**change) for change in history],
+        resolution=_resolution(row["status"], history),
+        can_reopen=row["submitter_id"] == profile.id
+        and is_allowed("student", row["status"], "reopened"),
     )
+
+
+def _resolution(current: str, history: list[dict[str, object]]) -> Resolution | None:
+    if current not in ("resolved", "closed"):
+        return None
+    resolved = [change for change in history if change["to_status"] == "resolved"]
+    if not resolved:
+        return None
+    latest = resolved[-1]
+    return Resolution(note=latest["note"], resolved_at=latest["created_at"])  # type: ignore[arg-type]
 
 
 def _report_category(db: Db, report_id: UUID) -> ReportCategory | None:
@@ -310,3 +333,60 @@ def _report_category(db: Db, report_id: UUID) -> ReportCategory | None:
     return ReportCategory(
         name=suggested["name"], source="ai_suggestion", uncertain=analysis.uncertain
     )
+
+
+# --- Reopening (LS-22; US-05, RC-03, RC-12) ------------------------------------------
+
+
+class ReopenRequest(BaseModel):
+    # What is still wrong, in the student's words (optional).
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+
+
+@router.post("/{report_id}/reopen")
+def reopen_report(
+    report_id: UUID,
+    body: ReopenRequest,
+    profile: StudentProfile,
+    db: Db,
+    notifier: NotifierDep,
+) -> ReportDetails:
+    """The student says the issue is not fixed: Resolved → Reopened.
+
+    Only the report's own submitter, and only while it is Resolved; a Closed
+    report is final. It stays with its team, whose queue shows it as Reopened
+    for staff to work again. Anyone else gets the same 404 as for a report
+    that does not exist.
+    """
+    report = db.execute(
+        """
+        select id, status::text as status, submitter_id
+        from public.reports where id = %s for update
+        """,
+        (report_id,),
+    ).fetchone()
+    if report is None or report["submitter_id"] != profile.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found")
+    if not is_allowed("student", report["status"], "reopened"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "This report is closed and can no longer be reopened. "
+                "If the problem is back, submit a new report."
+                if report["status"] == "closed"
+                else "Only a resolved report can be reopened."
+            ),
+        )
+
+    db.execute("update public.reports set status = 'reopened' where id = %s", (report_id,))
+    # Made by the student, so it creates no notification for them (LS-21).
+    record_status_change(
+        db,
+        report_id,
+        from_status=report["status"],
+        to_status="reopened",
+        actor_id=profile.id,
+        note=body.reason or None,
+    )
+    commit_and_notify(db, notifier)
+    return get_report(report_id, profile, db)

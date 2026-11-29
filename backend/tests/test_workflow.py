@@ -131,7 +131,8 @@ def test_staff_move_a_report_through_the_whole_workflow(
     client: TestClient, db: Db, world: dict[str, Any]
 ) -> None:
     for to in ("in_progress", "resolved", "closed"):
-        response = set_status(client, world, "staff_a", to)
+        note = "Replaced the bulb." if to == "resolved" else None
+        response = set_status(client, world, "staff_a", to, note)
         assert response.status_code == 200, response.text
         assert response.json()["status"] == to
     assert row(db, world["report"])["status"] == "closed"

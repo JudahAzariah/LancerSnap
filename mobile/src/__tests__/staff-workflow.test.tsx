@@ -62,6 +62,8 @@ const REPORT: ReportDetails = {
   updated_at: '2026-11-28T10:00:00Z',
   note: 'Light out',
   media_id: null,
+  resolution: null,
+  can_reopen: false,
   category: null,
   history: [
     {

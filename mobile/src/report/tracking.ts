@@ -1,5 +1,5 @@
 /** Reading a student's own reports back from the server (LS-10; US-03). */
-import { ApiError, apiFetch } from '@/lib/api';
+import { ApiError, apiFetch, apiPost } from '@/lib/api';
 import type { CampusLocation } from '@/report/locations';
 
 export type ReportSummary = {
@@ -33,7 +33,19 @@ export type ReportDetails = ReportSummary & {
   media_id: string | null;
   category: ReportCategory | null;
   history: StatusChange[];
+  /** How it was resolved, while it is Resolved or Closed (LS-22). */
+  resolution: { note: string | null; resolved_at: string } | null;
+  /** Only the student who submitted it, only while it is Resolved. */
+  can_reopen: boolean;
 };
+
+/** The longest reopen reason the backend accepts. */
+export const MAX_REOPEN_REASON = 500;
+
+/** The student says the issue is not fixed (LS-22; US-05). */
+export function reopenReport(id: string, reason: string | null): Promise<ReportDetails> {
+  return apiPost<ReportDetails>(`/reports/${encodeURIComponent(id)}/reopen`, { reason });
+}
 
 export function fetchMyReports(): Promise<ReportSummary[]> {
   return apiFetch<ReportSummary[]>('/reports/mine');

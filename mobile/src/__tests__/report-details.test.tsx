@@ -41,6 +41,8 @@ const REPORT: ReportDetails = {
   updated_at: '2026-11-17T19:00:00Z',
   note: 'Broken charger point, room 301',
   media_id: 'm-1',
+  resolution: null,
+  can_reopen: false,
   category: null,
   history: [
     { from_status: null, to_status: 'submitted', note: null, created_at: '2026-11-17T17:44:00Z' },

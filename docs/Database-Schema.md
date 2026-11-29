@@ -318,6 +318,23 @@ in-app (OQ-06 decision). Flow:
    handling the report see each update's delivery state in
    `GET /reports/{id}/workflow` (`student_updates`).
 
+## Resolution and reopening (LS-22)
+
+No schema change.
+
+- **Resolving:** `POST /reports/{id}/status` with `"resolved"` needs a
+  non-empty `note`, which is the resolution note (422 otherwise). It is stored
+  in `status_history`, and `GET /reports/{id}` returns the latest one as
+  `resolution` while the report is `resolved` or `closed`.
+- **Reopening:** `POST /reports/{id}/reopen` `{"reason"}` is only for the
+  student who submitted the report. Anyone else gets 404, and staff and admins
+  get 403. It works only while the report is `resolved`; otherwise it returns
+  409, and a `closed` report is final.
+- The reopen is recorded in `status_history` with the student as actor and the
+  reason as the note. The report keeps its team and assignee, so it is back in
+  that team's queue as `reopened`. `GET /reports/{id}` returns `can_reopen` so
+  the app offers the action only when it is allowed.
+
 ## Applying migrations
 
 Migrations are plain SQL files, applied in filename order.

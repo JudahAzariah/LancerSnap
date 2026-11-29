@@ -178,6 +178,8 @@ The SDD defines the statuses `Submitted`, `Assigned`, `In Progress`, `Resolved`,
 
 "Staff handling the report" means staff on its assigned team, or an administrator. Sending a report to another team puts it back to `Assigned` for that team. Status changes are recorded in `status_history` (shown to the student, without who made them); team and assignee changes are recorded in the staff-only `assignment_history`.
 
+**Resolving and reopening (LS-22):** moving a report to `Resolved` needs a resolution note for the student, which is shown with the report while it is `Resolved` or `Closed` and sent in the status notification. The student who submitted it can reopen it with `POST /reports/{id}/reopen` (an optional reason) only while it is `Resolved`; it stays with its team, whose queue shows it as `Reopened` for staff to work again. Students never set any other status.
+
 **`Closed` (decided by the project owner, 2026-11-28):** `Closed` is a distinct staff action after `Resolved`, made by staff handling the report. It is final: no transition leaves `Closed`, and a student can reopen a report only while it is `Resolved`.
 
 ### 5.8 Database and Protected Media Storage
