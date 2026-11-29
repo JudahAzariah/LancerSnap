@@ -22,6 +22,13 @@ from app.config import Settings, get_settings
 # separately and only when a legacy shared secret is configured.
 ASYMMETRIC_ALGORITHMS = ("ES256", "RS256", "EdDSA")
 
+# Allowed difference between this server's clock and Supabase's, in seconds.
+# A token is stamped with Supabase's time ("iat"); without a tolerance, a
+# fresh token is rejected as "not yet valid" whenever this server's clock is
+# even a fraction of a second behind, so the first request after sign-in
+# fails and an immediate retry works. The same small grace applies to expiry.
+CLOCK_SKEW_SECONDS = 30
+
 
 @dataclass(frozen=True)
 class AuthUser:
@@ -75,6 +82,7 @@ class TokenVerifier:
             algorithms=[algorithm],
             audience=self._audience,
             issuer=self._issuer,
+            leeway=CLOCK_SKEW_SECONDS,
             options={"require": ["exp", "sub", "aud", "iss"]},
         )
 
