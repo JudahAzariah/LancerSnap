@@ -6,6 +6,7 @@ import { ChoiceList } from '@/components/ChoiceList';
 import { ApiError } from '@/lib/api';
 import { formatDateTime, type ReportStatus, statusLabel } from '@/report/status';
 import {
+  deliveryLabel,
   describeChange,
   fetchTeams,
   fetchWorkflow,
@@ -282,6 +283,23 @@ export function WorkflowPanel({
           </View>
         ))
       )}
+      <Text accessibilityRole="header" style={styles.subheading}>
+        Updates sent to the student
+      </Text>
+      {workflow.student_updates.length === 0 ? (
+        <Text style={styles.meta}>None yet.</Text>
+      ) : (
+        [...workflow.student_updates].reverse().map((update, index) => (
+          <View key={`${update.created_at}-${index}`} accessible style={styles.historyItem}>
+            <Text style={styles.historyText}>Now {statusLabel(update.to_status)}</Text>
+            <Text style={styles.value}>{deliveryLabel(update)}</Text>
+            <Text style={styles.meta}>{formatDateTime(update.created_at)}</Text>
+          </View>
+        ))
+      )}
+      <Text style={styles.meta}>
+        If an update was not delivered, the student still sees the status in their report.
+      </Text>
       <Text style={styles.meta}>Current status: {statusLabel(workflow.status)}</Text>
     </View>
   );

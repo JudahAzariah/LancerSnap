@@ -53,7 +53,7 @@ Authentication	Supabase Auth
 AI Processing	Multimodal AI model
 Image Storage	Supabase Storage
 Similarity Detection	Vector / similarity search
-Notifications	Push notifications
+Notifications	In-app notifications (replaceable channel)
 Product Boundaries
 
 LancerSnap is designed to support routine physical and operational campus reporting.

@@ -85,6 +85,7 @@ const WORKFLOW: Workflow = {
     { id: 'other', name: 'Riley' },
   ],
   history: [],
+  student_updates: [],
 };
 
 const getWorkflow = jest.mocked(fetchWorkflow);
@@ -265,6 +266,41 @@ describe('Staff assignment and status controls', () => {
     await screen.findByText('RPT-000004');
     expect(screen.queryByText('Handling (staff only)')).toBeNull();
     expect(getWorkflow).not.toHaveBeenCalled();
+  });
+});
+
+describe('Updates sent to the student', () => {
+  it('shows whether each update was delivered, in words', async () => {
+    getWorkflow.mockResolvedValue({
+      ...WORKFLOW,
+      student_updates: [
+        {
+          to_status: 'assigned',
+          channel: 'in_app',
+          delivery_state: 'sent',
+          failure_reason: null,
+          created_at: '2026-11-28T10:01:00Z',
+          attempted_at: '2026-11-28T10:01:01Z',
+        },
+        {
+          to_status: 'in_progress',
+          channel: 'in_app',
+          delivery_state: 'failed',
+          failure_reason: 'provider unreachable',
+          created_at: '2026-11-28T11:00:00Z',
+          attempted_at: '2026-11-28T11:00:01Z',
+        },
+      ],
+    });
+    await render(<ReportDetailsScreen />);
+    expect(await screen.findByText('Updates sent to the student')).toBeOnTheScreen();
+    expect(screen.getByText('✓ Delivered in the app')).toBeOnTheScreen();
+    expect(screen.getByText('✕ Not delivered: provider unreachable')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        'If an update was not delivered, the student still sees the status in their report.',
+      ),
+    ).toBeOnTheScreen();
   });
 });
 

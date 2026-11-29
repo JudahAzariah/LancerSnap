@@ -20,6 +20,7 @@ from pydantic import BaseModel
 
 from app.authz import StaffProfile, can_manage_report
 from app.db import Db
+from app.notifications import NotifierDep, commit_and_notify
 from app.routing import RoutingError, route_manually
 
 router = APIRouter(tags=["manual review"])
@@ -119,7 +120,7 @@ def review_queue(profile: StaffProfile, db: Db) -> list[ReviewItem]:
 
 @router.post("/reports/{report_id}/route")
 def route_from_review(
-    report_id: UUID, body: ManualRoute, profile: StaffProfile, db: Db
+    report_id: UUID, body: ManualRoute, profile: StaffProfile, db: Db, notifier: NotifierDep
 ) -> dict[str, str]:
     row = db.execute(
         "select assigned_team_id from public.reports where id = %s", (report_id,)
@@ -138,4 +139,5 @@ def route_from_review(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=error.detail
         ) from None
+    commit_and_notify(db, notifier)
     return {"status": "assigned"}

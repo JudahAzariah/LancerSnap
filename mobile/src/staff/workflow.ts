@@ -18,6 +18,15 @@ export type AssignmentChange = {
   created_at: string;
 };
 
+export type StudentUpdate = {
+  to_status: ReportStatus;
+  channel: string;
+  delivery_state: 'pending' | 'sent' | 'failed';
+  failure_reason: string | null;
+  created_at: string;
+  attempted_at: string | null;
+};
+
 export type Workflow = {
   status: ReportStatus;
   team: TeamOption | null;
@@ -27,6 +36,7 @@ export type Workflow = {
   can_change_assignment: boolean;
   team_members: Person[];
   history: AssignmentChange[];
+  student_updates: StudentUpdate[];
 };
 
 /** The longest note the backend accepts. */
@@ -85,4 +95,13 @@ export function describeChange(change: AssignmentChange): string {
   if (!change.to_assignee) return `No longer assigned to ${change.from_assignee ?? 'anyone'}${by}`;
   if (change.actor === change.to_assignee) return `Accepted by ${change.to_assignee}`;
   return `Assigned to ${change.to_assignee}${by}`;
+}
+
+/** Whether the student was told, in words with a symbol, not color alone (RC-11). */
+export function deliveryLabel(update: StudentUpdate): string {
+  if (update.delivery_state === 'sent') return '✓ Delivered in the app';
+  if (update.delivery_state === 'failed') {
+    return `✕ Not delivered${update.failure_reason ? `: ${update.failure_reason}` : ''}`;
+  }
+  return '… Waiting to be delivered';
 }

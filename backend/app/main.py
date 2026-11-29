@@ -24,6 +24,7 @@ from app.api import (
     health,
     me,
     media,
+    notifications,
     reference,
     reports,
     review,
@@ -31,6 +32,13 @@ from app.api import (
     workflow,
 )
 from app.config import Settings, get_settings
+from app.notifications import (
+    InAppChannel,
+    NoNotifier,
+    NotificationWorker,
+    Notifier,
+    set_notifier,
+)
 from app.storage import storage_from_settings
 
 logger = logging.getLogger("app")
@@ -67,14 +75,30 @@ def build_analysis_queue(settings: Settings) -> AnalysisQueue:
     return worker
 
 
+def build_notifier(settings: Settings) -> Notifier:
+    """Deliver student notifications in-app (OQ-06 decision, LS-21) when there is a database."""
+    if not settings.database_url:
+        return NoNotifier()
+    worker = NotificationWorker(channel=InAppChannel(), connect=db.connection)
+    worker.start()
+    logger.info("Student notifications are on: in-app")
+    return worker
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    queue = build_analysis_queue(get_settings())
+    settings = get_settings()
+    notifier = build_notifier(settings)
+    set_notifier(notifier)
+    queue = build_analysis_queue(settings)
     set_analysis_queue(queue)
     yield
     if isinstance(queue, AnalysisWorker):
         queue.stop()
     set_analysis_queue(DisabledQueue())
+    if isinstance(notifier, NotificationWorker):
+        notifier.stop()
+    set_notifier(NoNotifier())
     db.close_pool()
 
 
@@ -102,6 +126,7 @@ def create_app() -> FastAPI:
     app.include_router(review.router)
     app.include_router(staff.router)
     app.include_router(workflow.router)
+    app.include_router(notifications.router)
     return app
 
 

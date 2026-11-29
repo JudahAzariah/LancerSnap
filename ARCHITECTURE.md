@@ -63,10 +63,10 @@ LancerSnap is not an emergency-response system. The application must direct user
 | Relational data | PostgreSQL | Persistent records for users/roles, reports, categories, locations, routing rules, status history, AI metadata, duplicate candidates, and notification metadata. |
 | Managed platform | Supabase | Managed authentication, PostgreSQL services, and protected object storage for the prototype. |
 | AI provider | External multimodal AI service: Claude via the Anthropic API (OQ-03 decision, see §10), behind the backend's provider adapter | Analyzes approved report image/note content and returns structured advisory classification, details, priority, and potential-duplicate information. |
-| Notifications | Notification service (provider/channel not yet selected) | Delivers configured student-facing status updates based on persisted report events. |
+| Notifications | Notification service: in-app notifications (OQ-06 decision, see §10), behind a replaceable channel interface | Delivers configured student-facing status updates based on persisted report events. |
 | Location reference | Supported CBU campus location data | Supplies building/location choices in the reporting flow. It is not continuous device tracking. |
 
-The AI provider was selected by the project owner (OQ-03, §10). The notification provider remains an open decision. Do not select or hard-code a provider, credentials, delivery channel, or cost commitment without an approved decision.
+The AI provider (OQ-03) and the notification channel (OQ-06) were selected by the project owner (§10). Do not select or hard-code any other provider, credentials, delivery channel, or cost commitment without an approved decision.
 
 ## 4. High-Level Architecture
 
@@ -197,7 +197,12 @@ Exact table names, column types, indexes, constraints, and relationships are to 
 - Treats notification delivery as a side effect separate from the report state.
 - Does not roll back or falsify a saved report status when delivery fails.
 
-The provider and exact delivery channel remain open decisions.
+**Channel: in-app notifications** (project-owner decision for OQ-06, 2026-11-29; LS-21). Implemented in `backend/app/notifications.py`:
+
+- `record_status_change` saves the `status_history` row and, in the same transaction, a `pending` notification for the report's submitter. A status change that is not saved creates no notification. Changes the student made themselves (submitting, reopening) are not notified.
+- A background worker delivers pending notifications through a `NotificationChannel`, one transaction each, recording `sent` or `failed` with a short reason. It never touches `reports` or `status_history`.
+- The in-app channel needs no outside service: a delivered notification appears in the student's Notifications list. Notifications say the new status and any staff note, never who made the change or which team has the report.
+- Another channel (push, email) is another `NotificationChannel` implementation; it requires an approved decision first.
 
 ### 5.10 Administrator Configuration and Analytics
 
@@ -279,7 +284,7 @@ The following decisions are intentionally not made by this file because the SDD 
 | OQ-03 | AI provider and model | **Decided by the project owner (2026-11-16): Claude via the Anthropic API.** The provider stays behind the adapter in `backend/app/ai/` (only `claude.py` imports the SDK); the model is configuration (`AI_MODEL`, default `claude-haiku-5-5` for cost, chosen 2026-11-18), and the key is server-side only (`ANTHROPIC_API_KEY`). Switching providers means adding another adapter. |
 | OQ-04 | Duplicate detection approach | Evaluate category, location, time, and text first; image similarity is conditional on need and feasibility. |
 | OQ-05 | Campus location reference | Use a supported, maintainable location list; confirm its content and owner. |
-| OQ-06 | Notification provider | Keep the provider/channel replaceable until selected. |
+| OQ-06 | Notification provider | **Decided by the project owner (2026-11-29): in-app notifications** (LS-21), with no outside provider, cost, or device registration. The channel stays behind `NotificationChannel` in `backend/app/notifications.py`, so push or email can be added later with an approved decision. |
 | OQ-07 | Production single sign-on | Do not claim or implement production CBU SSO without approval and access. |
 
 The SDD left the exact `Closed` status semantics open; the project owner decided them on 2026-11-28 for LS-20 (§5.7).
