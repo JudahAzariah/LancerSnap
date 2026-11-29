@@ -30,6 +30,7 @@ from app.ai.images import prepare_image
 from app.ai.provider import CategoryOption
 from app.db import Connection
 from app.duplicates import DEFAULT_TEXT_THRESHOLD, DEFAULT_WINDOW_HOURS, detect_duplicates
+from app.notifications import get_notifier
 from app.storage import MediaStorage, StorageError
 
 logger = logging.getLogger(__name__)
@@ -396,6 +397,8 @@ class AnalysisWorker:
                 )
             if done is None:
                 return
+            # Committed: routing may have queued a student notification (LS-21).
+            get_notifier().notify()
 
     def _sleep(self, seconds: float) -> None:
         # Backoff that still ends promptly on shutdown.

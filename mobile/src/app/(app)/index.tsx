@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { type Role, useProfile } from '@/auth/ProfileProvider';
 import { Button } from '@/components/Button';
 import { EmergencyNotice } from '@/components/EmergencyNotice';
+import { fetchUnreadCount, notificationsButtonLabel } from '@/notifications/api';
 import { colors } from '@/theme';
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -20,6 +21,26 @@ export default function HomeScreen() {
   const profile = useProfile();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  // Unread in-app notifications (LS-21); null until known or if it cannot be loaded.
+  const [unread, setUnread] = useState<number | null>(null);
+  const isStudent = profile.status === 'ready' && profile.profile.role === 'student';
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isStudent) return;
+      let active = true;
+      fetchUnreadCount()
+        .then((count) => {
+          if (active) setUnread(count);
+        })
+        .catch(() => {
+          if (active) setUnread(null);
+        });
+      return () => {
+        active = false;
+      };
+    }, [isStudent]),
+  );
 
   async function handleSignOut() {
     setSignOutError(null);
@@ -77,6 +98,14 @@ export default function HomeScreen() {
                     label="My reports"
                     accessibilityHint="See the reports you have submitted and their status"
                     onPress={() => router.push('/my-reports')}
+                    variant="secondary"
+                  />
+                </View>
+                <View style={styles.gap}>
+                  <Button
+                    label={notificationsButtonLabel(unread)}
+                    accessibilityHint="Updates from campus staff about your reports"
+                    onPress={() => router.push('/notifications')}
                     variant="secondary"
                   />
                 </View>

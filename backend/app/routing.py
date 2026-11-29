@@ -38,6 +38,7 @@ from uuid import UUID
 
 from app.analysis import latest_validated_analysis
 from app.db import Connection
+from app.notifications import record_status_change
 
 ReviewReason = Literal[
     "ai_failed", "ai_unavailable", "uncertain", "no_category", "no_matching_rule"
@@ -168,12 +169,13 @@ def _assign(
         },
     )
     if new_status != report["status"]:
-        db.execute(
-            """
-            insert into public.status_history (report_id, from_status, to_status, actor_id)
-            values (%s, %s::public.report_status, %s::public.report_status, %s)
-            """,
-            (report["id"], report["status"], new_status, actor_id),
+        # The student is notified that it was sent to a team, never which one (LS-21).
+        record_status_change(
+            db,
+            report["id"],
+            from_status=report["status"],
+            to_status=str(new_status),
+            actor_id=actor_id,
         )
 
 

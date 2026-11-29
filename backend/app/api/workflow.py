@@ -32,6 +32,7 @@ from pydantic import BaseModel, StringConstraints
 
 from app.authz import Profile, StaffProfile, can_manage_report
 from app.db import Connection, Db
+from app.notifications import NotifierDep, commit_and_notify, record_status_change
 from app.workflow import ACTIVE_STATUSES, Status, is_allowed, next_statuses
 
 router = APIRouter(prefix="/reports", tags=["workflow"])
@@ -63,6 +64,15 @@ class AssignmentChange(BaseModel):
     created_at: datetime
 
 
+class StudentUpdate(BaseModel):
+    to_status: str
+    channel: str
+    delivery_state: str  # pending | sent | failed
+    failure_reason: str | None
+    created_at: datetime
+    attempted_at: datetime | None
+
+
 class WorkflowView(BaseModel):
     status: str
     team: TeamRef | None
@@ -76,6 +86,8 @@ class WorkflowView(BaseModel):
     team_members: list[Person]
     # Oldest first.
     history: list[AssignmentChange]
+    # Notifications sent to the student about this report, oldest first (LS-21).
+    student_updates: list[StudentUpdate]
 
 
 class StatusUpdate(BaseModel):
@@ -144,6 +156,20 @@ def _team_members(db: Connection, team_id: object) -> list[Person]:
     return [Person(**row) for row in rows]
 
 
+def _student_updates(db: Connection, report_id: UUID) -> list[dict[str, object]]:
+    return db.execute(
+        """
+        select h.to_status::text as to_status, n.channel, n.delivery_state::text as delivery_state,
+               n.failure_reason, n.created_at, n.attempted_at
+        from public.notifications n
+        join public.status_history h on h.id = n.status_history_id
+        where n.report_id = %s
+        order by n.created_at, n.id
+        """,
+        (report_id,),
+    ).fetchall()
+
+
 def _view(db: Connection, report_id: UUID, profile: Profile) -> WorkflowView:
     report = _load(db, report_id, profile, lock=False)
     in_review = report["review_reason"] is not None
@@ -187,6 +213,7 @@ def _view(db: Connection, report_id: UUID, profile: Profile) -> WorkflowView:
         next_statuses=[] if in_review else next_statuses("staff", str(report["status"])),
         can_change_assignment=not in_review and report["status"] in ACTIVE_STATUSES,
         team_members=_team_members(db, report["assigned_team_id"]),
+        student_updates=[StudentUpdate(**row) for row in _student_updates(db, report_id)],
         history=[
             AssignmentChange(
                 from_team=row["from_team"],
@@ -233,12 +260,14 @@ def _record_assignment(
 def _record_status(
     db: Connection, report: dict[str, object], to_status: str, actor: UUID, note: str | None
 ) -> None:
-    db.execute(
-        """
-        insert into public.status_history (report_id, from_status, to_status, actor_id, note)
-        values (%s, %s::public.report_status, %s::public.report_status, %s, %s)
-        """,
-        (report["id"], report["status"], to_status, actor, note),
+    # Also queues the student's notification (LS-21).
+    record_status_change(
+        db,
+        report["id"],
+        from_status=report["status"],
+        to_status=to_status,
+        actor_id=actor,
+        note=note,
     )
 
 
@@ -256,7 +285,7 @@ def get_workflow(report_id: UUID, profile: StaffProfile, db: Db) -> WorkflowView
 
 @router.post("/{report_id}/status")
 def update_status(
-    report_id: UUID, body: StatusUpdate, profile: StaffProfile, db: Db
+    report_id: UUID, body: StatusUpdate, profile: StaffProfile, db: Db, notifier: NotifierDep
 ) -> WorkflowView:
     report = _load(db, report_id, profile, lock=True)
     if report["review_reason"] is not None:
@@ -269,6 +298,7 @@ def update_status(
         (body.status, report_id),
     )
     _record_status(db, report, body.status, profile.id, body.note or None)
+    commit_and_notify(db, notifier)
     return _view(db, report_id, profile)
 
 
@@ -299,7 +329,9 @@ def update_assignee(
 
 
 @router.put("/{report_id}/team")
-def update_team(report_id: UUID, body: TeamUpdate, profile: StaffProfile, db: Db) -> dict[str, str]:
+def update_team(
+    report_id: UUID, body: TeamUpdate, profile: StaffProfile, db: Db, notifier: NotifierDep
+) -> dict[str, str]:
     """Send the report to another team. The caller may lose access to it."""
     report = _load(db, report_id, profile, lock=True)
     _require_active(report)
@@ -327,4 +359,5 @@ def update_team(report_id: UUID, body: TeamUpdate, profile: StaffProfile, db: Db
     if report["status"] != "assigned":
         # The student sees that it is assigned again, not which team has it.
         _record_status(db, report, "assigned", profile.id, None)
+        commit_and_notify(db, notifier)
     return {"status": "assigned"}

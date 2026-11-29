@@ -29,6 +29,7 @@ from app.api.reference import Location, require_active_location
 from app.authz import CurrentProfile, Profile, Role, can_view_report, require_roles
 from app.config import get_settings
 from app.db import Db
+from app.notifications import NotifierDep, commit_and_notify, record_status_change
 from app.storage import ALLOWED_CONTENT_TYPES, MAX_UPLOAD_BYTES, Storage, StorageError
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -69,6 +70,7 @@ def submit_report(
     db: Db,
     storage: Storage,
     analysis_queue: Queue,
+    notifier: NotifierDep,
 ) -> ReportReceipt:
     location = require_active_location(db, body.location_id)
 
@@ -112,12 +114,9 @@ def submit_report(
     ).fetchone()
     assert report is not None
 
-    db.execute(
-        """
-        insert into public.status_history (report_id, from_status, to_status, actor_id)
-        values (%s, null, 'submitted', %s)
-        """,
-        (report["id"], profile.id),
+    # The student made this change, so it creates no notification (LS-21).
+    record_status_change(
+        db, report["id"], from_status=None, to_status="submitted", actor_id=profile.id
     )
     db.execute(
         """
@@ -150,6 +149,7 @@ def submit_report(
             "select status::text as status from public.reports where id = %s", (report["id"],)
         ).fetchone()
         report = {**report, "status": current["status"]}
+        commit_and_notify(db, notifier)  # Routing may have notified the student.
 
     return ReportReceipt(
         id=report["id"],

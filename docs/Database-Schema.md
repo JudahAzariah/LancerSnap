@@ -20,7 +20,7 @@ The PostgreSQL schema for LancerSnap, as created by the migrations in
 | Duplicate candidates | `duplicate_candidates` | A suggestion that two reports may describe the same issue. |
 | Status history | `status_history` | One status change: from, to, who, when, optional note. |
 | Status history | `assignment_history` | One team or assignee change: from, to, who, when, optional staff-only note (LS-20). |
-| Notifications | `notifications` | One notification attempt for a student, with its delivery state. |
+| Notifications | `notifications` | One notification for a student about one status change, with its channel, delivery state, and when they read it (LS-21). |
 
 ## Relationships
 
@@ -298,6 +298,25 @@ students 403):
 Assignment and team changes are allowed only while the report is `assigned`,
 `in_progress`, or `reopened`. A report still in manual review (LS-17) must be
 routed from Manual review first (409).
+
+## Student notifications (LS-21)
+
+Migration `20261129000000_in_app_notifications.sql` adds `notifications.read_at`
+and allows one notification per status change and recipient. The channel is
+in-app (OQ-06 decision). Flow:
+
+1. Every status change goes through `record_status_change`
+   (`backend/app/notifications.py`), which also inserts a `pending`
+   notification for the submitter in the same transaction, unless the
+   submitter made the change.
+2. A background worker sets `delivery_state` to `sent`, or to `failed` with
+   `failure_reason`, and `attempted_at`. Delivery never updates `reports` or
+   `status_history`.
+3. The student reads delivered notifications through `GET /notifications/mine`
+   and `GET /notifications/unread-count`, and marks them read with
+   `POST /notifications/{id}/read` or `POST /notifications/read-all`. Staff
+   handling the report see each update's delivery state in
+   `GET /reports/{id}/workflow` (`student_updates`).
 
 ## Applying migrations
 
