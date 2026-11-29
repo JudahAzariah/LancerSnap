@@ -11,7 +11,7 @@ import jwt
 import psycopg
 from fastapi.testclient import TestClient
 
-from app.auth import TokenVerifier, get_token_verifier
+from app.auth import CLOCK_SKEW_SECONDS, TokenVerifier, get_token_verifier
 from app.main import app
 from tests.conftest import (
     AUDIENCE,
@@ -59,6 +59,31 @@ def test_non_bearer_scheme_is_rejected(client: TestClient) -> None:
 
 def test_expired_token_is_rejected(client: TestClient) -> None:
     token = _token(exp=int(time.time()) - 60)
+    assert client.get("/me", headers=_auth(token)).status_code == 401
+
+
+def test_fresh_token_from_a_slightly_faster_clock_is_accepted(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    """Supabase's clock may be a little ahead of this server's (live issue, LS-23 check).
+
+    The first request after sign-in used to fail with 401 and a retry worked.
+    """
+    db.execute("insert into auth.users (id) values (%s)", (UUID(USER_ID),))
+    now = int(time.time())
+    for ahead in (1, 5, 25):
+        token = _token(iat=now + ahead, exp=now + 3600)
+        assert client.get("/me", headers=_auth(token)).status_code == 200, ahead
+
+
+def test_token_issued_far_in_the_future_is_rejected(client: TestClient) -> None:
+    now = int(time.time())
+    token = _token(iat=now + CLOCK_SKEW_SECONDS + 60, exp=now + 3600)
+    assert client.get("/me", headers=_auth(token)).status_code == 401
+
+
+def test_expiry_grace_is_only_the_small_clock_tolerance(client: TestClient) -> None:
+    token = _token(exp=int(time.time()) - CLOCK_SKEW_SECONDS - 5)
     assert client.get("/me", headers=_auth(token)).status_code == 401
 
 
