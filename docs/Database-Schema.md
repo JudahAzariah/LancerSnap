@@ -335,6 +335,23 @@ No schema change.
   that team's queue as `reopened`. `GET /reports/{id}` returns `can_reopen` so
   the app offers the action only when it is allowed.
 
+## Report trends (LS-23)
+
+No schema change. `GET /admin/analytics` is for administrators only; everyone
+else gets 403.
+
+**Filters:** `from` and `to` are inclusive UTC days of submission.
+`category_id`, `location_id`, and `period` (`day`, `week`, or `month`) are
+optional.
+
+**What it counts:** it aggregates `reports` directly, with no stored counters.
+
+- Category is the report's current `category_id`; a report without one counts
+  as "No category yet".
+- Resolution time is the first `status_history` row to `resolved` minus
+  `reports.created_at`.
+- `reopened_count` is the number of reports with at least one `reopened` entry.
+
 ## Applying migrations
 
 Migrations are plain SQL files, applied in filename order.

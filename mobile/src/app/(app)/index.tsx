@@ -139,6 +139,16 @@ export default function HomeScreen() {
                     />
                   </View>
                 ) : null}
+                {profile.profile.role === 'administrator' ? (
+                  <View style={styles.gap}>
+                    <Button
+                      label="Report trends"
+                      accessibilityHint="Counts of reports by status, category, location, and time"
+                      onPress={() => router.push('/admin/analytics')}
+                      variant="secondary"
+                    />
+                  </View>
+                ) : null}
               </View>
             )}
           </>
