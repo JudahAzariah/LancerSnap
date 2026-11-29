@@ -188,6 +188,8 @@ export default function LocationStepScreen() {
             accessibilityLabel={`${item.name}, ${locationTypeLabel(item.location_type)}`}
             accessibilityRole="radio"
             accessibilityState={{ checked: isSelected }}
+            // The web build reads only aria-* for state (React Native Web 0.21); LS-24 D1.
+            aria-checked={isSelected}
             onPress={() => choose(item)}
             style={({ pressed }) => [
               styles.option,

@@ -32,6 +32,9 @@ export function Button({
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: Boolean(busy) }}
+      // The web build reads only aria-* for state (React Native Web 0.21); LS-24 D3.
+      aria-busy={Boolean(busy)}
+      aria-disabled={inactive}
       disabled={inactive}
       onPress={onPress}
       style={({ pressed }) => [

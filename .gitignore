@@ -20,3 +20,6 @@ node_modules/
 .idea/
 .DS_Store
 Thumbs.db
+
+# LS-24 audit: built web app scanned by scripts/secret_scan.py
+build-web/
