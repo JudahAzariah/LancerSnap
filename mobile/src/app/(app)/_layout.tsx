@@ -8,7 +8,8 @@ export default function AppLayout() {
     <ProfileProvider>
       <ReportDraftProvider>
         <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
-          <Stack.Screen name="index" options={{ headerShown: false }} />
+          {/* The title names the back button on the next screen ("Home, back"); LS-24 D2. */}
+          <Stack.Screen name="index" options={{ headerShown: false, title: 'Home' }} />
           <Stack.Screen name="report/new" options={{ title: 'Snap & Report' }} />
           <Stack.Screen name="report/location" options={{ title: 'Location' }} />
           <Stack.Screen name="report/review" options={{ title: 'Review' }} />

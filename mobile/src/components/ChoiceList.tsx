@@ -31,6 +31,8 @@ export function ChoiceList({
               accessibilityLabel={option.label}
               accessibilityRole="radio"
               accessibilityState={{ checked: isSelected }}
+              // The web build reads only aria-* for state (React Native Web 0.21); LS-24 D1.
+              aria-checked={isSelected}
               onPress={() => onSelect(option.value)}
               style={[styles.option, isSelected && styles.selected]}
             >
