@@ -89,7 +89,24 @@ npm run typecheck
 npm run lint
 ```
 
-### Testing on a phone with Expo Go
+### Testing on a phone with Expo Go (LS-28)
+
+The phone must reach two servers on the computer: the Expo dev server
+(Metro, port 8081) and the backend (port 8000). Install the latest
+**Expo Go** from the App Store or Google Play (it must support Expo SDK 58).
+
+Recent Expo Go versions need the **same Expo account** in Expo Go and on the
+computer. Sign in once on the computer:
+
+```bash
+npx expo login
+```
+
+Then pick a network option.
+
+#### Option A: same Wi-Fi (LAN)
+
+Works on home networks; usually **not** on campus Wi-Fi.
 
 1. Put the phone and the computer on the same Wi-Fi network.
 2. Find the computer's Wi-Fi IP address (`ipconfig` on Windows) and set
@@ -97,15 +114,53 @@ npm run lint
 3. Start the backend so other devices can reach it:
    `uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`
 4. Start the app with `npx expo start --lan` in `mobile/`.
-5. On the phone, open `http://<that address>:8000/health` in the browser first.
-   If it does not load, the computer's firewall or the Wi-Fi network is
-   blocking the connection (shared and campus networks often isolate devices;
-   a phone hotspot usually works).
-6. In the latest Expo Go, choose "Enter URL manually" and open
-   `exp://<that address>:8081`.
+5. On the phone, open `http://<that address>:8000/health` in the browser
+   first. If it does not load, the firewall or the network is blocking the
+   connection: use a phone hotspot (the computer joins the phone's hotspot,
+   then repeat from step 2) or Option B.
+6. Scan the QR code with the iPhone Camera or the Expo Go app (Android).
 
-`--host 0.0.0.0` lets other devices on the network reach the backend. All
-endpoints except `/health` still require a signed-in user.
+#### Option B: tunnels (any network, including CBU-LANCERS)
+
+Tested 2026-12-01 on CBU-LANCERS, which blocks devices on the same Wi-Fi from
+reaching each other. Needs Cloudflare's free `cloudflared` tool for the
+backend (Windows: `winget install --id Cloudflare.cloudflared -e`).
+
+1. Start the backend as usual (port 8000).
+2. Open a temporary public HTTPS address for it, and leave it running:
+
+   ```bash
+   cloudflared tunnel --no-autoupdate --url http://localhost:8000
+   ```
+
+   It prints an address like `https://<random-words>.trycloudflare.com`.
+   If it fails with status 429, wait a few seconds and run it again.
+3. Check `https://<that address>/health` returns `{"status":"ok"}`, then set
+   `EXPO_PUBLIC_API_URL=https://<that address>` in `mobile/.env`.
+4. Start the app through Expo's tunnel (needs `npx expo login`):
+
+   ```bash
+   npx expo start --tunnel --clear
+   ```
+
+5. Scan the QR code it prints, or open the `exps://…` address it shows.
+
+Notes:
+
+- The Cloudflare address changes every time `cloudflared` restarts. Update
+  `mobile/.env` and restart Expo with `--clear` each time, because
+  `EXPO_PUBLIC_*` values are built into the app.
+- The tunnel makes the backend reachable from the internet while it runs.
+  Every endpoint except `/health` still requires a signed-in user, and the
+  database and storage keys stay on the computer. Stop the tunnel (Ctrl+C)
+  when you finish testing.
+- Account-less Cloudflare tunnels have no uptime guarantee; they are for
+  development and demos only, not production.
+- Without `npx expo login`, `--tunnel` fails ("Couldn't create a signed
+  tunnel URL") and Expo Go refuses the project.
+
+`--host 0.0.0.0` (Option A) lets other devices on the network reach the
+backend. All endpoints except `/health` still require a signed-in user.
 
 ## Supabase authentication
 

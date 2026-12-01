@@ -144,7 +144,20 @@ notification delivery, and assignment history).
    - Stripping metadata before upload would be a privacy improvement.
 2. **Teams and routing rules are unverified examples** (OQ-01). Real CBU
    ownership must be confirmed before production.
-3. **No phone testing.** It was deferred by the owner, so native iOS and
-   Android, push, and screen readers on devices are not validated.
+3. **Phone testing (LS-28, 2026-12-01).** The owner ran the app on an iPhone
+   through Expo Go over tunnels (campus Wi-Fi blocks devices from reaching
+   each other; see `Development-Setup.md`). Everything worked:
+   - sign-in;
+   - Snap & Report with the real camera and the photo library;
+   - My reports, notifications, and reopen;
+   - the staff queue and report details, including the photo;
+   - the admin screens.
+
+   Still not validated:
+   - Android;
+   - push notifications (the app uses in-app notifications);
+   - VoiceOver and TalkBack on a device. VoiceOver was not tested in LS-28;
+     screen-reader behaviour is covered only by the automated accessibility
+     tests and the web check in LS-24.
 4. **No staging environment or deployment.** The app runs locally against the
    one Supabase project; deployment is outside this roadmap.
