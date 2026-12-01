@@ -4,7 +4,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/AuthProvider';
-import { type Role, useProfile } from '@/auth/ProfileProvider';
+import { type Role, teamsLine, useProfile } from '@/auth/ProfileProvider';
 import { Button } from '@/components/Button';
 import { EmergencyNotice } from '@/components/EmergencyNotice';
 import { fetchUnreadCount, notificationsButtonLabel } from '@/notifications/api';
@@ -81,6 +81,10 @@ export default function HomeScreen() {
         {profile.status === 'ready' ? (
           <>
             <Text style={styles.body}>Role: {ROLE_LABEL[profile.profile.role]}</Text>
+            {/* Staff see only their teams' reports, so say which teams (LS-26). */}
+            {profile.profile.role === 'staff' ? (
+              <Text style={styles.body}>{teamsLine(profile.profile)}</Text>
+            ) : null}
             {profile.profile.role === 'student' ? (
               <View style={styles.section}>
                 <Button
@@ -135,6 +139,16 @@ export default function HomeScreen() {
                       label="Routing settings"
                       accessibilityHint="Choose which team receives each category of report"
                       onPress={() => router.push('/admin/routing')}
+                      variant="secondary"
+                    />
+                  </View>
+                ) : null}
+                {profile.profile.role === 'administrator' ? (
+                  <View style={styles.gap}>
+                    <Button
+                      label="Users & teams"
+                      accessibilityHint="Set roles and put campus staff on teams"
+                      onPress={() => router.push('/admin/users')}
                       variant="secondary"
                     />
                   </View>

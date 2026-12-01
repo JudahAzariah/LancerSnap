@@ -32,10 +32,26 @@ def test_me_reports_staff_team_scope(client: TestClient, db: Db) -> None:
     assert body["team_ids"] == [str(team)]
 
 
+def test_me_names_the_staff_members_teams(client: TestClient, db: Db) -> None:
+    staff = create_user(db, "staff")
+    it_team, old_team, other = create_team(db, "IT"), create_team(db, "Old desk"), create_team(db)
+    add_member(db, it_team, staff)
+    add_member(db, old_team, staff)
+    db.execute("update public.teams set is_active = false where id = %s", (old_team,))
+    body = client.get("/me", headers=auth_as(staff)).json()
+    assert body["teams"] == [
+        {"id": str(it_team), "name": "IT", "is_active": True},
+        {"id": str(old_team), "name": "Old desk", "is_active": False},
+    ]
+    assert str(other) not in str(body)
+
+
 def test_stale_membership_gives_a_non_staff_user_no_team_scope(client: TestClient, db: Db) -> None:
     student = create_user(db)
     add_member(db, create_team(db), student)
-    assert client.get("/me", headers=auth_as(student)).json()["team_ids"] == []
+    body = client.get("/me", headers=auth_as(student)).json()
+    assert body["team_ids"] == []
+    assert body["teams"] == []
 
 
 def test_authenticated_user_without_a_profile_is_forbidden(client: TestClient, db: Db) -> None:

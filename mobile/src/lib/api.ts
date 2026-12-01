@@ -61,6 +61,19 @@ export function apiPut<T>(path: string, body: unknown): Promise<T> {
   return sendJson<T>('PUT', path, body);
 }
 
+/** DELETE as the signed-in user. Expects an empty (204) response. */
+export async function apiDelete(path: string): Promise<void> {
+  const session = supabase ? (await supabase.auth.getSession()).data.session : null;
+  const headers = new Headers({ Accept: 'application/json' });
+  if (session) {
+    headers.set('Authorization', `Bearer ${session.access_token}`);
+  }
+  const response = await fetch(`${API_URL}${path}`, { method: 'DELETE', headers });
+  if (!response.ok) {
+    throw new ApiError(response.status, await readDetail(response));
+  }
+}
+
 /** PATCH (partially update) with a JSON body as the signed-in user. */
 export function apiPatch<T>(path: string, body: unknown): Promise<T> {
   return sendJson<T>('PATCH', path, body);

@@ -27,7 +27,10 @@ jest.mock('react-native-safe-area-context', () => {
 });
 jest.mock('@/lib/supabase', () => ({ supabase: null }));
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: jest.fn() }));
-jest.mock('@/auth/ProfileProvider', () => ({ useProfile: jest.fn() }));
+jest.mock('@/auth/ProfileProvider', () => ({
+  ...jest.requireActual('@/auth/ProfileProvider'),
+  useProfile: jest.fn(),
+}));
 jest.mock('@/notifications/api', () => ({
   ...jest.requireActual('@/notifications/api'),
   fetchNotifications: jest.fn(),
@@ -87,6 +90,22 @@ describe('Home', () => {
     jest.mocked(fetchUnreadCount).mockRejectedValue(new Error('offline'));
     await render(<HomeScreen />);
     expect(await screen.findByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
+  });
+
+  it('tells staff which teams they are on', async () => {
+    jest.mocked(useProfile).mockReturnValue({
+      status: 'ready',
+      profile: {
+        id: 's-1',
+        email: null,
+        role: 'staff',
+        team_ids: ['t-1'],
+        teams: [{ id: 't-1', name: 'IT (example)', is_active: true }],
+      },
+      retry: jest.fn(),
+    });
+    await render(<HomeScreen />);
+    expect(await screen.findByText('Your teams: IT (example)')).toBeOnTheScreen();
   });
 
   it('does not show staff the student notifications', async () => {
