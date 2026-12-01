@@ -210,6 +210,7 @@ Exact table names, column types, indexes, constraints, and relationships are to 
 
 - Allows authorized administrators to create, update, and deactivate supported categories.
 - Allows authorized administrators to configure category/location/team routing rules.
+- Allows authorized administrators to set each user's LancerSnap role and put campus staff on teams (the "Users & teams" screen, LS-26, using the LS-04 admin endpoints). Accounts themselves are created in Supabase Auth.
 - Produces aggregate report views by supported category, location, status, or time period.
 - Uses persisted report data as the basis for analytics rather than independent counters that can drift.
 

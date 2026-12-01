@@ -18,6 +18,7 @@ export default function AppLayout() {
           <Stack.Screen name="reports/[id]" options={{ title: 'Report details' }} />
           <Stack.Screen name="admin/routing" options={{ title: 'Routing settings' }} />
           <Stack.Screen name="admin/analytics" options={{ title: 'Report trends' }} />
+          <Stack.Screen name="admin/users" options={{ title: 'Users & teams' }} />
           <Stack.Screen name="review" options={{ title: 'Manual review' }} />
           <Stack.Screen name="staff" options={{ title: 'Staff queue' }} />
           <Stack.Screen

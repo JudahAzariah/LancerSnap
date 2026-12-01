@@ -40,6 +40,7 @@ def test_valid_token_identifies_user(client: TestClient, db: psycopg.Connection)
         "email": "student@example.edu",
         "role": "student",
         "team_ids": [],
+        "teams": [],
     }
 
 
