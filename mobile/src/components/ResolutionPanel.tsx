@@ -5,7 +5,7 @@ import { Button } from '@/components/Button';
 import { ApiError } from '@/lib/api';
 import { formatDateTime } from '@/report/status';
 import { MAX_REOPEN_REASON, type ReportDetails, reopenReport } from '@/report/tracking';
-import { colors } from '@/theme';
+import { colors, elevation, radius } from '@/theme';
 
 /**
  * How a report was resolved, and the student's way to say it is not fixed
@@ -131,10 +131,11 @@ const styles = StyleSheet.create({
   box: {
     marginTop: 16,
     padding: 14,
-    borderRadius: 10,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: colors.divider,
+    backgroundColor: colors.background,
+    ...elevation,
   },
   heading: { fontSize: 16, fontWeight: '700', color: colors.text },
   question: { marginTop: 12, fontSize: 16, fontWeight: '600', color: colors.text },

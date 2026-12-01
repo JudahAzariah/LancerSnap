@@ -23,7 +23,7 @@ import { useProfile } from '@/auth/ProfileProvider';
 import { Button } from '@/components/Button';
 import { ChoiceList } from '@/components/ChoiceList';
 import { ApiError } from '@/lib/api';
-import { colors } from '@/theme';
+import { colors, elevation, radius } from '@/theme';
 
 type LoadState =
   | { status: 'loading' }
@@ -383,14 +383,14 @@ function NewTeam({ busy, onSave }: { busy: boolean; onSave: (name: string) => vo
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: colors.background },
+  scroll: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 24, width: '100%', maxWidth: 640, alignSelf: 'center' },
   centered: {
     flex: 1,
     padding: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: colors.canvas,
   },
   heading: { marginTop: 28, fontSize: 20, fontWeight: '700', color: colors.text },
   body: { marginTop: 6, fontSize: 15, lineHeight: 21, color: colors.textMuted },
@@ -409,10 +409,11 @@ const styles = StyleSheet.create({
   card: {
     marginTop: 12,
     padding: 14,
-    borderRadius: 10,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: colors.divider,
+    backgroundColor: colors.background,
+    ...elevation,
   },
   cardOff: { borderStyle: 'dashed' },
   cardTitle: { fontSize: 16, fontWeight: '700', color: colors.text },

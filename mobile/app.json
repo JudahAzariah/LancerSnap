@@ -31,7 +31,9 @@
           "cameraPermission": "LancerSnap uses the camera so you can photograph the campus issue you are reporting.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "expo-font",
+      "expo-asset"
     ],
     "scheme": "lancersnap",
     "experiments": {

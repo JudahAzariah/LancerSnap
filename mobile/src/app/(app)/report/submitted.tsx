@@ -51,7 +51,7 @@ export default function ReportSubmittedScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: colors.background },
+  scroll: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 24, width: '100%', maxWidth: 560, alignSelf: 'center' },
   receipt: {
     padding: 16,

@@ -103,6 +103,7 @@ export default function ReviewStepScreen() {
         <Button
           busy={submitting}
           disabled={!complete}
+          icon="send"
           label={submitting ? 'Submitting…' : error ? 'Try again' : 'Submit report'}
           accessibilityHint="Sends your report to campus staff"
           onPress={handleSubmit}
@@ -121,7 +122,7 @@ export default function ReviewStepScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: colors.background },
+  scroll: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 24, width: '100%', maxWidth: 560, alignSelf: 'center' },
   heading: { fontSize: 20, fontWeight: '700', color: colors.text },
   label: { marginTop: 20, fontSize: 16, fontWeight: '700', color: colors.text },

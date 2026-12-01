@@ -97,6 +97,7 @@ export default function SnapAndReportScreen() {
                 large
                 busy={opening === 'camera'}
                 disabled={busy}
+                icon="camera-outline"
                 label="Take photo"
                 accessibilityHint="Opens the camera"
                 onPress={() => pick('camera')}
@@ -104,6 +105,7 @@ export default function SnapAndReportScreen() {
               <Button
                 busy={opening === 'library'}
                 disabled={busy}
+                icon="images-outline"
                 label="Choose from library"
                 accessibilityHint="Opens your photo library"
                 onPress={() => pick('library')}
@@ -142,6 +144,7 @@ export default function SnapAndReportScreen() {
         <View style={styles.actions}>
           <Button
             disabled={!photo || busy}
+            icon="arrow-forward"
             label="Continue"
             accessibilityHint="Next, choose where the issue is"
             onPress={() => router.push('/report/location')}
@@ -154,7 +157,7 @@ export default function SnapAndReportScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 24, width: '100%', maxWidth: 560, alignSelf: 'center' },
   heading: { marginTop: 24, fontSize: 20, fontWeight: '700', color: colors.text },
   helper: { marginTop: 6, fontSize: 15, lineHeight: 21, color: colors.textMuted },

@@ -6,7 +6,7 @@ import { ChoiceList } from '@/components/ChoiceList';
 import { ApiError } from '@/lib/api';
 import type { ReportCategory } from '@/report/tracking';
 import { type CategoryOption, fetchCategories, setCategory } from '@/staff/reportActions';
-import { colors } from '@/theme';
+import { colors, elevation, radius } from '@/theme';
 
 type Options = { status: 'loading' } | { status: 'ready'; options: CategoryOption[] } | { status: 'error' };
 
@@ -166,10 +166,11 @@ const styles = StyleSheet.create({
   box: {
     marginTop: 12,
     padding: 14,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: colors.primary,
-    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    backgroundColor: colors.background,
+    ...elevation,
   },
   heading: { fontSize: 16, fontWeight: '700', color: colors.text },
   body: { marginTop: 4, fontSize: 15, lineHeight: 21, color: colors.textMuted },

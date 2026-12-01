@@ -18,7 +18,7 @@ import {
   updateTeam,
   type Workflow,
 } from '@/staff/workflow';
-import { colors } from '@/theme';
+import { colors, elevation, radius } from '@/theme';
 
 type LoadState =
   { status: 'loading' } | { status: 'ready'; workflow: Workflow } | { status: 'error' };
@@ -487,10 +487,11 @@ const styles = StyleSheet.create({
   box: {
     marginTop: 16,
     padding: 14,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: colors.primary,
-    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    backgroundColor: colors.background,
+    ...elevation,
   },
   row: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
   gap: { marginTop: 12 },

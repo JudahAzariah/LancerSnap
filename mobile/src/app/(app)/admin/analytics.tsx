@@ -237,7 +237,7 @@ function Breakdown({ title, items }: { title: string; items: Count[] }) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: colors.background },
+  scroll: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 24, width: '100%', maxWidth: 640, alignSelf: 'center' },
   title: { fontSize: 24, fontWeight: '700', color: colors.text },
   heading: { marginTop: 24, fontSize: 18, fontWeight: '700', color: colors.text },

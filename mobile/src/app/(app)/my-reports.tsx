@@ -14,7 +14,7 @@ import { Button } from '@/components/Button';
 import { StatusBadge } from '@/components/StatusBadge';
 import { formatDateTime, statusLabel } from '@/report/status';
 import { fetchMyReports, type ReportSummary } from '@/report/tracking';
-import { colors } from '@/theme';
+import { colors, elevation, radius } from '@/theme';
 
 type LoadState =
   | { status: 'loading' }
@@ -89,7 +89,7 @@ export default function MyReportsScreen() {
           <Text style={styles.heading}>No reports yet</Text>
           <Text style={styles.body}>Reports you submit will appear here with their status.</Text>
           <View style={styles.gap}>
-            <Button label="Snap & Report" onPress={() => router.push('/report/new')} />
+            <Button icon="camera" label="Snap & Report" onPress={() => router.push('/report/new')} />
           </View>
         </View>
       }
@@ -125,7 +125,7 @@ export default function MyReportsScreen() {
 }
 
 const styles = StyleSheet.create({
-  list: { flex: 1, backgroundColor: colors.background },
+  list: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 24, width: '100%', maxWidth: 560, alignSelf: 'center', gap: 12 },
   centered: {
     flex: 1,
@@ -133,17 +133,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: colors.background,
+    backgroundColor: colors.canvas,
   },
   heading: { fontSize: 20, fontWeight: '700', color: colors.text },
   body: { marginTop: 6, fontSize: 15, lineHeight: 21, color: colors.textMuted },
   gap: { marginTop: 16, alignSelf: 'stretch' },
   card: {
     padding: 14,
-    borderRadius: 10,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.divider,
     backgroundColor: colors.background,
+    ...elevation,
   },
   pressed: { opacity: 0.8 },
   cardHeader: {
