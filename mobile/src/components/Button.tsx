@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors } from '@/theme';
+import { Icon, type IconName } from '@/components/Icon';
+import { colors, radius } from '@/theme';
 
 type Props = {
   label: string;
@@ -13,6 +14,8 @@ type Props = {
   large?: boolean;
   /** Extra context read by screen readers after the label. */
   accessibilityHint?: string;
+  /** A decorative icon before the label (LS-27). */
+  icon?: IconName;
 };
 
 export function Button({
@@ -23,6 +26,7 @@ export function Button({
   variant = 'primary',
   large,
   accessibilityHint,
+  icon,
 }: Props) {
   const inactive = Boolean(disabled || busy);
   const primary = variant === 'primary';
@@ -46,6 +50,13 @@ export function Button({
       ]}
     >
       {busy ? <ActivityIndicator color={primary ? colors.onPrimary : colors.primary} /> : null}
+      {!busy && icon ? (
+        <Icon
+          color={primary ? colors.onPrimary : inactive ? colors.disabled : colors.primary}
+          name={icon}
+          size={large ? 24 : 19}
+        />
+      ) : null}
       <Text
         style={[
           styles.label,
@@ -61,18 +72,18 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
-    borderRadius: 8,
+    minHeight: 50,
+    borderRadius: radius.md,
     paddingHorizontal: 16,
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  large: { minHeight: 64, borderRadius: 12 },
+  large: { minHeight: 64, borderRadius: radius.lg },
   largeLabel: { fontSize: 20 },
   primary: { backgroundColor: colors.primary },
-  secondary: { borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.background },
+  secondary: { borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.background },
   primaryInactive: { backgroundColor: colors.disabled },
   secondaryInactive: { borderColor: colors.disabled },
   pressed: { opacity: 0.8 },

@@ -16,7 +16,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { priorityLabel } from '@/report/analysisLabels';
 import { formatDateTime, statusLabel } from '@/report/status';
 import { DEFAULT_FILTERS, fetchQueue, type QueueFilters, type QueueItem } from '@/staff/queue';
-import { colors } from '@/theme';
+import { colors, elevation, radius } from '@/theme';
 
 type LoadState =
   | { status: 'loading' }
@@ -247,7 +247,7 @@ function QueueCard({ item }: { item: QueueItem }) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: colors.background },
+  scroll: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 24, width: '100%', maxWidth: 680, alignSelf: 'center' },
   body: { marginTop: 6, fontSize: 15, lineHeight: 21, color: colors.textMuted },
   filters: { marginTop: 8 },
@@ -259,10 +259,11 @@ const styles = StyleSheet.create({
   card: {
     marginTop: 12,
     padding: 14,
-    borderRadius: 10,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: colors.divider,
+    backgroundColor: colors.background,
+    ...elevation,
   },
   hazardCard: { borderWidth: 3, borderColor: colors.warningBorder },
   pressed: { opacity: 0.8 },

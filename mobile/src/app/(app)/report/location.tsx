@@ -163,6 +163,7 @@ export default function LocationStepScreen() {
       <View style={styles.gap}>
         <Button
           disabled={state.status !== 'ready'}
+          icon="arrow-forward"
           label="Continue"
           accessibilityHint="Next, review your report"
           onPress={handleContinue}
@@ -217,7 +218,7 @@ export default function LocationStepScreen() {
 }
 
 const styles = StyleSheet.create({
-  list: { flex: 1, backgroundColor: colors.background },
+  list: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 24, width: '100%', maxWidth: 560, alignSelf: 'center' },
   heading: { fontSize: 20, fontWeight: '700', color: colors.text },
   helper: { marginTop: 6, fontSize: 15, lineHeight: 21, color: colors.textMuted },

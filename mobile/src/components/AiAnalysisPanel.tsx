@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { confidenceLabel, failureReason, priorityLabel } from '@/report/analysisLabels';
 import { type Analysis, fetchAnalysis } from '@/report/tracking';
-import { colors } from '@/theme';
+import { colors, elevation, radius } from '@/theme';
 
 type LoadState =
   | { status: 'loading' }
@@ -192,10 +192,11 @@ const styles = StyleSheet.create({
   panel: {
     marginTop: 20,
     padding: 14,
-    borderRadius: 10,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: colors.divider,
+    backgroundColor: colors.background,
+    ...elevation,
   },
   heading: { fontSize: 17, fontWeight: '700', color: colors.text },
   row: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },

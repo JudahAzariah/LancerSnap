@@ -27,7 +27,7 @@ import {
   type ReportCategory,
   type ReportDetails,
 } from '@/report/tracking';
-import { colors } from '@/theme';
+import { colors, elevation, radius } from '@/theme';
 
 type LoadState =
   | { status: 'loading' }
@@ -302,23 +302,24 @@ function ReportPhoto({ mediaId }: { mediaId: string }) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: colors.background },
+  scroll: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 24, width: '100%', maxWidth: 560, alignSelf: 'center' },
   centered: {
     flex: 1,
     padding: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: colors.canvas,
   },
   reference: { fontSize: 26, fontWeight: '700', color: colors.text },
   statusBox: {
     marginTop: 16,
     padding: 14,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: colors.primary,
-    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    backgroundColor: colors.background,
+    ...elevation,
   },
   label: { marginTop: 20, fontSize: 15, fontWeight: '700', color: colors.text },
   sectionHeading: { marginTop: 28, fontSize: 18, fontWeight: '700', color: colors.text },

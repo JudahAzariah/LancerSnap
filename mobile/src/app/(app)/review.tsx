@@ -15,7 +15,7 @@ import {
   reviewReasonText,
   routeReport,
 } from '@/review/review';
-import { colors } from '@/theme';
+import { colors, elevation, radius } from '@/theme';
 
 type LoadState =
   | { status: 'loading' }
@@ -225,14 +225,14 @@ function ReviewCard({
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, backgroundColor: colors.background },
+  scroll: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: 24, width: '100%', maxWidth: 640, alignSelf: 'center' },
   centered: {
     flex: 1,
     padding: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: colors.canvas,
   },
   body: { marginTop: 6, fontSize: 15, lineHeight: 21, color: colors.textMuted },
   empty: { marginTop: 20, fontSize: 16, color: colors.text },
@@ -244,10 +244,11 @@ const styles = StyleSheet.create({
   card: {
     marginTop: 14,
     padding: 14,
-    borderRadius: 10,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: colors.divider,
+    backgroundColor: colors.background,
+    ...elevation,
   },
   cardTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
   actions: { marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

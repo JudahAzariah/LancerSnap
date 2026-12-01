@@ -12,7 +12,7 @@ import { join, relative } from 'node:path';
 import { ChoiceList } from '@/components/ChoiceList';
 import { EmergencyNotice } from '@/components/EmergencyNotice';
 import { StatusBadge } from '@/components/StatusBadge';
-import { colors } from '@/theme';
+import { colors, statusColors } from '@/theme';
 
 const SRC = join(__dirname, '..');
 
@@ -65,10 +65,26 @@ describe('Colour contrast (WCAG AA)', () => {
     ['error on background', colors.error, colors.background],
     ['text on warning background', colors.text, colors.warningBackground],
     ['button label on disabled', colors.onPrimary, colors.disabled],
+    // LS-27 visual refresh.
+    ['text on the page canvas', colors.text, colors.canvas],
+    ['muted text on the page canvas', colors.textMuted, colors.canvas],
+    ['header title on the dark header', colors.onPrimary, colors.primaryDark],
+    ['header muted text on the dark header', colors.onPrimaryMuted, colors.primaryDark],
+    ['role badge text on white', colors.primaryDark, colors.background],
+    ['text on the soft blue panels', colors.text, colors.primarySoft],
+    ['primary on soft blue (selected chips)', colors.primary, colors.primarySoft],
+    ['success text on success background', colors.success, colors.successBackground],
   ];
   it.each(textPairs)('%s is at least 4.5:1', (_name, fg, bg) => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it.each(Object.entries(statusColors))(
+    'the %s status badge text is at least 4.5:1',
+    (_status, tone) => {
+      expect(contrast(tone.fg, tone.bg)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 
   // Borders and other non-text indicators: at least 3:1.
   const uiPairs: [string, string, string][] = [
