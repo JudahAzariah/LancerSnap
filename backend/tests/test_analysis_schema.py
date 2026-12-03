@@ -16,11 +16,18 @@ from fastapi.testclient import TestClient
 from app import db as app_db
 from app.ai.mock import MockProvider, mock_output
 from app.ai.provider import (
+    MAX_DETAIL_LENGTH,
+    MAX_DETAILS,
+    MAX_REASON_LENGTH,
+    MAX_SUMMARY_LENGTH,
+    NO_CATEGORY_FITS,
+    NO_REASON_GIVEN,
     AIProviderError,
     AnalysisOutput,
     AnalysisRequest,
     output_json_schema,
     parse_output,
+    repair_payload,
 )
 from app.analysis import latest_validated_analysis
 from tests.conftest import FakeStorage, create_user
@@ -84,12 +91,11 @@ def test_a_valid_payload_is_parsed() -> None:
         payload(extra="field"),  # unexpected field
         payload(summary="   "),
         payload(priority="urgent"),
-        payload(confidence=1.5),
-        payload(confidence=-0.1),
-        payload(details=["x"] * 6),
-        payload(details=["x" * 201]),
-        payload(summary="x" * 501),
         payload(potential_safety_hazard="yes"),
+        payload(confidence="high"),
+        payload(details="Large puddle"),  # not a list
+        payload(details=[1, 2]),
+        payload(category=7),
     ],
 )
 def test_malformed_or_incomplete_payloads_are_rejected(raw: str) -> None:
@@ -97,21 +103,63 @@ def test_malformed_or_incomplete_payloads_are_rejected(raw: str) -> None:
     assert (error.code, error.retryable) == ("invalid_response", False)
 
 
-def test_no_category_must_be_flagged_as_uncertain() -> None:
-    rejected(payload(category=None))
+def test_no_category_is_always_flagged_as_uncertain() -> None:
+    # LS-29: repaired (made more cautious) instead of failing the analysis.
+    output = parse_output(payload(category=None))
+    assert output.category is None and output.uncertain
+    assert output.uncertainty_reason == NO_CATEGORY_FITS
     output = parse_output(
         payload(category=None, uncertain=True, uncertainty_reason="None of the categories fit.")
     )
-    assert output.category is None and output.uncertain
+    assert output.uncertainty_reason == "None of the categories fit."
 
 
-def test_uncertainty_needs_a_reason_and_the_reason_is_preserved() -> None:
-    rejected(payload(uncertain=True, uncertainty_reason=None))
-    rejected(payload(uncertain=True, uncertainty_reason="  "))
+def test_uncertainty_always_has_a_reason_and_the_reason_is_preserved() -> None:
+    for missing in (None, "  "):
+        output = parse_output(payload(uncertain=True, uncertainty_reason=missing))
+        assert output.uncertain and output.uncertainty_reason == NO_REASON_GIVEN
     output = parse_output(
         payload(uncertain=True, uncertainty_reason="Photo is blurry.", confidence=0.3)
     )
     assert output.uncertainty_reason == "Photo is blurry." and output.confidence == 0.3
+
+
+# --- Safe repairs (LS-29) ------------------------------------------------------------
+
+
+def test_confidence_outside_zero_to_one_is_clamped() -> None:
+    assert parse_output(payload(confidence=1.5)).confidence == 1.0
+    assert parse_output(payload(confidence=-0.1)).confidence == 0.0
+    assert parse_output(payload(confidence=1)).confidence == 1.0  # whole numbers accepted
+
+
+def test_extra_details_are_dropped_keeping_the_most_important() -> None:
+    details = [f"Fact {n}" for n in range(1, 9)]
+    assert parse_output(payload(details=details)).details == details[:MAX_DETAILS]
+    assert parse_output(payload(details=["", "  ", "Real fact"])).details == ["Real fact"]
+
+
+def test_overlong_text_is_shortened_not_rejected() -> None:
+    output = parse_output(
+        payload(
+            summary="s" * 900,
+            details=["d" * 400],
+            uncertain=True,
+            uncertainty_reason="r" * 900,
+        )
+    )
+    assert len(output.summary) == MAX_SUMMARY_LENGTH and output.summary.endswith("…")
+    assert len(output.details[0]) == MAX_DETAIL_LENGTH
+    assert output.uncertainty_reason is not None
+    assert len(output.uncertainty_reason) == MAX_REASON_LENGTH
+
+
+def test_repairs_never_remove_uncertainty_or_a_hazard() -> None:
+    output = parse_output(
+        payload(potential_safety_hazard=True, uncertain=True, uncertainty_reason="Dark photo.")
+    )
+    assert output.uncertain and output.potential_safety_hazard
+    assert repair_payload(VALID) == VALID  # A valid reply is left exactly as it was.
 
 
 def test_a_reason_without_uncertainty_is_dropped() -> None:
@@ -263,3 +311,16 @@ def test_staff_api_returns_the_full_structured_result(
     assert body["potential_safety_hazard"] is True
     assert body["confidence"] == 0.82
     assert body["uncertain"] is False and body["uncertainty_reason"] is None
+
+
+def test_category_names_match_despite_case_and_spacing(
+    client: TestClient, db: Db, storage: FakeStorage, queue: Any
+) -> None:
+    spills = add_category(db, "Spills and leaks")
+    receipt = submit(client, db, storage)
+    run_once(
+        MockProvider(lambda request: mock_output(request, category="  spills AND  leaks ")),
+        storage,
+    )
+    (row,) = analyses(db, receipt["id"])
+    assert (row["processing_status"], row["suggested_category_id"]) == ("succeeded", spills)

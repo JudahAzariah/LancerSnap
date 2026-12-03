@@ -11,8 +11,9 @@ The structured result every provider must return is `AnalysisOutput`; it is
 documented field by field in docs/AI-Analysis-Schema.md.
 """
 
+import json
 from dataclasses import dataclass
-from typing import Literal, Protocol, Self
+from typing import Any, Literal, Protocol, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -127,10 +128,60 @@ def output_json_schema(category_names: list[str]) -> dict[str, object]:
     }
 
 
+NO_REASON_GIVEN = "The AI marked this result as uncertain without saying why."
+NO_CATEGORY_FITS = "The AI did not choose a category; none of the listed categories seemed to fit."
+
+
+def _shorten(text: str, limit: int) -> str:
+    text = text.strip()
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def repair_payload(data: dict[str, Any]) -> dict[str, Any]:
+    """Fix small, safe problems in a reply before strict validation (LS-29).
+
+    Only problems whose fix cannot change what the AI meant are repaired:
+    overlong text is shortened, extra details are dropped (they are listed most
+    important first), confidence is clamped to 0..1, and missing uncertainty
+    is added (never removed), so a repair can only make a result more cautious.
+    Wrong types, missing or unexpected fields, and unknown values are left
+    alone, so validation still rejects them.
+    """
+    fixed = dict(data)
+    summary = fixed.get("summary")
+    if isinstance(summary, str):
+        fixed["summary"] = _shorten(summary, MAX_SUMMARY_LENGTH)
+    details = fixed.get("details")
+    if isinstance(details, list) and all(isinstance(item, str) for item in details):
+        kept = [_shorten(item, MAX_DETAIL_LENGTH) for item in details if item.strip()]
+        fixed["details"] = kept[:MAX_DETAILS]
+    confidence = fixed.get("confidence")
+    if isinstance(confidence, (int, float)) and not isinstance(confidence, bool):
+        fixed["confidence"] = min(1.0, max(0.0, float(confidence)))
+    reason = fixed.get("uncertainty_reason")
+    if isinstance(reason, str):
+        fixed["uncertainty_reason"] = _shorten(reason, MAX_REASON_LENGTH) or None
+    if "category" in fixed and fixed["category"] is None and fixed.get("uncertain") is False:
+        # "No category fits" is itself uncertainty (RC-02).
+        fixed["uncertain"] = True
+        if not fixed.get("uncertainty_reason"):
+            fixed["uncertainty_reason"] = NO_CATEGORY_FITS
+    if fixed.get("uncertain") is True and "uncertainty_reason" in fixed:
+        if not fixed["uncertainty_reason"]:
+            fixed["uncertainty_reason"] = NO_REASON_GIVEN
+    return fixed
+
+
 def parse_output(raw: str) -> AnalysisOutput:
-    """Validate provider JSON against the application schema."""
+    """Validate provider JSON against the application schema, after safe repairs."""
     try:
-        return AnalysisOutput.model_validate_json(raw)
+        data = json.loads(raw)
+    except ValueError as error:
+        raise AIProviderError("invalid_response", retryable=False) from error
+    if not isinstance(data, dict):
+        raise AIProviderError("invalid_response", retryable=False)
+    try:
+        return AnalysisOutput.model_validate_json(json.dumps(repair_payload(data)))
     except ValidationError as error:
         raise AIProviderError("invalid_response", retryable=False) from error
 

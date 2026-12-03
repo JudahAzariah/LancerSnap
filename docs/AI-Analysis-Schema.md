@@ -20,23 +20,81 @@ report's status, category, or team by itself. Staff confirm or correct it.
 | `uncertain` | true / false | The result should not be relied on without a closer human look (RC-02). |
 | `uncertainty_reason` | text up to 300 characters, or `null` | Why it is uncertain. Required when `uncertain` is true; always `null` otherwise. |
 
+## Safe repairs (LS-29)
+
+Before validation, the backend fixes a few small problems that cannot change
+what the AI meant (`repair_payload()` in `backend/app/ai/provider.py`). A
+repair can only make a result more cautious, never less:
+
+- Text that is too long is shortened (summary, each detail, reason).
+- More than 5 details: the first 5 are kept (they are listed most important
+  first). Blank details are dropped.
+- Confidence outside 0 to 1 is clamped to 0 or 1.
+- No category, but not marked uncertain: it is marked uncertain, with the
+  reason "none of the listed categories seemed to fit".
+- Marked uncertain without a reason: a generic reason is added.
+
 ## Validation rules
 
-A provider's response is accepted only if all of these hold. Otherwise the
-analysis is recorded as **failed** and stores no suggestion at all.
+After the safe repairs, a provider's response is accepted only if all of these
+hold. Otherwise the analysis is recorded as **failed** and stores no suggestion
+at all.
 
 - It is a JSON object with exactly the fields above: none missing, none extra.
 - Every value has the stated type, with no conversion (`"yes"` is not `true`,
   `"0.8"` is not a number).
 - Values are within the stated ranges and lengths. The summary is not blank.
-- The category is one that was offered: active at the time of analysis. An
-  unknown or deactivated category fails with `unsupported_category`. This check
-  is made by the backend itself, outside any provider adapter.
+- The category is one that was offered: active at the time of analysis.
+  Differences in letter case and spacing are ignored (LS-29). An unknown or
+  deactivated category fails with `unsupported_category`. This check is made
+  by the backend itself, outside any provider adapter.
 - No category (`null`) is only allowed together with `uncertain: true`.
 - `uncertain: true` needs a non-blank `uncertainty_reason`.
 
 The category list is also sent to the provider as a constraint on its output,
 but the backend never relies on the provider having followed it.
+
+**Retries.** Temporary failures (`timeout`, `unavailable`, `rate_limited`,
+`photo_unavailable`) are retried with a growing wait, up to `AI_MAX_ATTEMPTS`
+(default 3) attempts in total. A reply that still fails validation
+(`invalid_response`) gets exactly **one** more attempt (LS-29), within the same
+limit. Other failures are not retried.
+
+## When the AI marks a result uncertain (LS-29)
+
+The prompt tells the AI to mark a result uncertain only when:
+
+- the photo is unclear or shows no issue;
+- it cannot tell what the issue is;
+- the photo and the note contradict each other; or
+- no category fits.
+
+When the issue is clear but two categories could both apply, the AI picks the
+one whose description best matches what needs fixing, does **not** mark the
+result uncertain, and lowers its confidence instead. Confidence follows a
+fixed scale:
+
+| Confidence | Meaning |
+| :--- | :--- |
+| 0.9 or more | The issue is clear and one category plainly fits. |
+| 0.75 to 0.9 | The issue is clear, but another category could also apply. |
+| 0.5 to 0.75 | The photo or note leaves real doubt about what the issue is. |
+| Below 0.5 | Mostly a guess. |
+
+Before this change, 11 of 12 real results were marked uncertain, because any
+overlap between categories was treated as doubt, so nearly every report went
+to manual review. With the new prompt (checked on 2026-12-02 with Claude Haiku
+5.5, read-only, 4 calls):
+
+| Test case | Before | After |
+| :--- | :--- | :--- |
+| Clear photo of a damaged floor power box | Uncertain, 0.6 | Facilities, 0.8, not uncertain |
+| The same photo with another note | Uncertain, 0.6 | Facilities, 0.8, not uncertain |
+| The same photo, blurred and darkened | (not run) | Uncertain, 0.45 ("too dark and blurred") |
+| The photo with a note about a ceiling leak | (not run) | Uncertain, 0.45 ("photo and note contradict") |
+
+The prompt names no category: categories are administrator data, so the AI
+follows their descriptions.
 
 ## Conservative rules applied before storing (LS-14)
 

@@ -46,10 +46,23 @@ safety hazard is high. When unsure between two levels, choose the higher one.
 - potential_safety_hazard: true if the issue could hurt someone (for example \
 exposed wiring, a wet floor, broken glass, a trip hazard, smoke). When in doubt, \
 say true: a person will review it.
-- confidence: from 0 to 1, how confident you are in the category.
-- uncertain: true if the photo is unclear, the category is a guess, or no \
-category fits.
+- confidence: from 0 to 1, how confident you are in the category. Use this \
+scale: 0.9 or more when the issue is clear and one category plainly fits; 0.75 \
+to 0.9 when the issue is clear but another category could also apply; 0.5 to \
+0.75 when the photo or note leaves real doubt about what the issue is; below \
+0.5 when it is mostly a guess.
+- uncertain: true only if the photo is unclear or does not show an issue, you \
+cannot tell what the issue is, the photo and the note contradict each other, or \
+no category fits. Overlapping categories are not uncertainty: when the issue \
+is clear and two categories could both apply, choose the one that best \
+describes what needs fixing, set uncertain to false, and reflect the overlap \
+in confidence.
 - uncertainty_reason: when uncertain is true, a short reason; otherwise null.
+
+When choosing between categories, follow their descriptions and pick the one \
+whose description best matches what needs fixing. Physical damage to a fixture \
+(for example a broken cover, a loose panel, or a damaged outlet) is about the \
+fixture, even if the fixture supplies power to devices.
 
 Describe only what can be seen or what the note states, and do not guess who \
 is responsible or recommend emergency action.
