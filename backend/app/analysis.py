@@ -36,6 +36,8 @@ from app.storage import MediaStorage, StorageError
 logger = logging.getLogger(__name__)
 
 MAX_BACKOFF_SECONDS = 30.0
+# Extra attempts allowed for a reply that fails validation (LS-29).
+INVALID_REPLY_RETRIES = 1
 DEFAULT_CONFIDENCE_THRESHOLD = 0.6  # Settings.ai_confidence_threshold
 
 
@@ -217,6 +219,11 @@ def resolve_category(output: AnalysisOutput, offered: tuple[CategoryOption, ...]
     for option in offered:
         if option.name == output.category:
             return option.id
+    # Tolerate case and spacing differences only; anything else is unsupported.
+    wanted = " ".join(output.category.split()).casefold()
+    for option in offered:
+        if " ".join(option.name.split()).casefold() == wanted:
+            return option.id
     raise AIProviderError("unsupported_category", retryable=False)
 
 
@@ -233,14 +240,22 @@ def _analyze(
 
     request: AnalysisRequest | None = None
     attempts = max(1, max_attempts)
+    invalid_replies = 0
     for attempt in range(1, attempts + 1):
         try:
             if request is None:
                 request = _build_request(row, categories, storage)
             return provider.analyze(request)
         except AIProviderError as error:
-            if not error.retryable or attempt == attempts:
+            # An invalid reply is usually a one-off, so it gets exactly one more
+            # attempt (LS-29); other permanent errors are not retried.
+            retry_invalid = (
+                error.code == "invalid_response" and invalid_replies < INVALID_REPLY_RETRIES
+            )
+            if not (error.retryable or retry_invalid) or attempt == attempts:
                 raise
+            if error.code == "invalid_response":
+                invalid_replies += 1
             sleep(min(2.0**attempt, MAX_BACKOFF_SECONDS))
     raise AssertionError("unreachable")
 

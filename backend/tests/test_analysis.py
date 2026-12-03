@@ -461,3 +461,44 @@ def test_analysis_of_an_unknown_report_is_not_found(client: TestClient, db: Db) 
     admin = create_user(db, "administrator")
     url = f"/reports/{UUID(int=0)}/analysis"
     assert client.get(url, headers=auth_as(admin)).status_code == 404
+
+
+# --- Invalid replies (LS-29) -----------------------------------------------------------
+
+
+def test_an_invalid_reply_gets_exactly_one_more_attempt(
+    client: TestClient, db: Db, storage: FakeStorage, queue: RecordingQueue
+) -> None:
+    receipt = submit(client, db, storage)
+    provider = MockProvider(always_fail("invalid_response", retryable=False))
+
+    _, sleeps = run_once(provider, storage, attempts=3)
+    assert len(provider.requests) == 2 and sleeps == [2.0]
+    (row,) = analyses(db, receipt["id"])
+    assert (row["processing_status"], row["error_message"]) == ("failed", "invalid_response")
+
+
+def test_an_invalid_reply_then_a_valid_one_is_a_success(
+    client: TestClient, db: Db, storage: FakeStorage, queue: RecordingQueue
+) -> None:
+    receipt = submit(client, db, storage)
+    outcomes = iter([AIProviderError("invalid_response", retryable=False), None])
+
+    def flaky(request: AnalysisRequest) -> AnalysisOutput:
+        outcome = next(outcomes)
+        if outcome is not None:
+            raise outcome
+        return mock_output(request, summary="Second reply was valid.")
+
+    run_once(MockProvider(flaky), storage)
+    (row,) = analyses(db, receipt["id"])
+    assert (row["processing_status"], row["summary"]) == ("succeeded", "Second reply was valid.")
+
+
+def test_the_extra_attempt_stays_within_the_attempt_limit(
+    client: TestClient, db: Db, storage: FakeStorage, queue: RecordingQueue
+) -> None:
+    submit(client, db, storage)
+    provider = MockProvider(always_fail("invalid_response", retryable=False))
+    run_once(provider, storage, attempts=1)
+    assert len(provider.requests) == 1

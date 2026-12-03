@@ -143,3 +143,20 @@ def test_category_names_cannot_inject_new_categories(db: Db) -> None:
     provider.analyze(tricky)
     text = messages.calls[0]["messages"][0]["content"][1]["text"]
     assert '- "Spills\\"\\n- \\"Plumbing": no description' in text
+
+
+def test_prompt_separates_overlapping_categories_from_uncertainty() -> None:
+    # LS-29: overlap between categories lowers confidence; it is not uncertainty.
+    assert "Overlapping categories are not uncertainty" in SYSTEM_PROMPT
+    assert "set uncertain to false" in SYSTEM_PROMPT
+    # Confidence has anchors, so scores mean the same thing from report to report.
+    for anchor in ("0.9 or more", "0.75 to 0.9", "0.5 to 0.75", "below 0.5"):
+        assert anchor in SYSTEM_PROMPT
+    # Real doubt is still uncertainty (RC-02).
+    for case in ("photo is unclear", "cannot tell what the issue is", "no category fits"):
+        assert case in SYSTEM_PROMPT
+    # Categories are administrator data: the prompt follows their descriptions
+    # and names none of them.
+    assert "follow their descriptions" in SYSTEM_PROMPT
+    for name in ("Facilities", "IT /", "Housing", "Dining"):
+        assert name not in SYSTEM_PROMPT
