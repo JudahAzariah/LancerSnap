@@ -122,42 +122,113 @@ Works on home networks; usually **not** on campus Wi-Fi.
 
 #### Option B: tunnels (any network, including CBU-LANCERS)
 
-Tested 2026-12-01 on CBU-LANCERS, which blocks devices on the same Wi-Fi from
-reaching each other. Needs Cloudflare's free `cloudflared` tool for the
-backend (Windows: `winget install --id Cloudflare.cloudflared -e`).
+CBU-LANCERS blocks devices on the same Wi-Fi from reaching each other, so the
+phone reaches both servers through public tunnels:
 
-1. Start the backend as usual (port 8000).
-2. Open a temporary public HTTPS address for it, and leave it running:
+- **the backend through ngrok:** a free account gives one fixed address that
+  never changes;
+- **the app through Expo's own tunnel.**
+
+Tested on an iPhone on 2026-12-05.
+
+**One-time setup (each developer does this with their own account):**
+
+1. Install the ngrok agent (Windows: `winget install --id Ngrok.Ngrok -e`),
+   then update it. ngrok refuses agents older than 3.30
+   (`ERR_NGROK_121`), and winget may install an older one:
 
    ```bash
-   cloudflared tunnel --no-autoupdate --url http://localhost:8000
+   ngrok update
    ```
 
-   It prints an address like `https://<random-words>.trycloudflare.com`.
-   If it fails with status 429, wait a few seconds and run it again.
-3. Check `https://<that address>/health` returns `{"status":"ok"}`, then set
-   `EXPO_PUBLIC_API_URL=https://<that address>` in `mobile/.env`.
-4. Start the app through Expo's tunnel (needs `npx expo login`):
+2. Create a free account at <https://dashboard.ngrok.com/signup>.
+3. Copy **your** authtoken from the dashboard (Getting Started → Your
+   Authtoken) and save it in ngrok's own config, never in the project. Paste
+   the real token in place of the placeholder:
+
+   ```bash
+   ngrok config add-authtoken YOUR_TOKEN_HERE
+   ```
+
+   On Windows, if more than one `ngrok` is installed, run the winget one
+   explicitly:
+   `& "$env:LOCALAPPDATA\Microsoft\WinGet\Links\ngrok.exe" config add-authtoken …`.
+4. Note your free dev domain (dashboard → Domains). It looks like
+   `<three-words>.ngrok-free.dev` (or `.ngrok-free.app`).
+5. Sign in to Expo on the computer, with the **same account** as Expo Go on
+   the phone:
+
+   ```bash
+   npx expo login
+   ```
+
+**Each session:**
+
+1. Start the backend as usual (port 8000).
+2. Start the backend tunnel on your domain, and leave it running:
+
+   ```bash
+   ngrok http 8000 --url https://<your-domain>.ngrok-free.dev
+   ```
+
+   The dashboard suggests port 8080. The backend uses **8000**.
+3. Check `https://<your-domain>.ngrok-free.dev/health` returns
+   `{"status":"ok"}`. Then set this in `mobile/.env` (only needed once,
+   because the domain never changes):
+
+   ```
+   EXPO_PUBLIC_API_URL=https://<your-domain>.ngrok-free.dev
+   ```
+
+4. Start the app through Expo's tunnel:
 
    ```bash
    npx expo start --tunnel --clear
    ```
 
-5. Scan the QR code it prints, or open the `exps://…` address it shows.
+5. On the phone, close Expo Go completely, then scan the QR code it prints
+   with the Camera (iPhone) or Expo Go (Android), or open the `exps://…`
+   address it shows.
 
-Notes:
+**Troubleshooting:**
 
-- The Cloudflare address changes every time `cloudflared` restarts. Update
-  `mobile/.env` and restart Expo with `--clear` each time, because
-  `EXPO_PUBLIC_*` values are built into the app.
-- The tunnel makes the backend reachable from the internet while it runs.
-  Every endpoint except `/health` still requires a signed-in user, and the
-  database and storage keys stay on the computer. Stop the tunnel (Ctrl+C)
-  when you finish testing.
-- Account-less Cloudflare tunnels have no uptime guarantee; they are for
-  development and demos only, not production.
-- Without `npx expo login`, `--tunnel` fails ("Couldn't create a signed
-  tunnel URL") and Expo Go refuses the project.
+| Message | Cause and fix |
+| :--- | :--- |
+| `502 Bad gateway: No server is connected to handle the request` in Expo Go | An **old Expo link**. Every restart of `expo start --tunnel` makes a new address, and old ones (including Expo Go's "Recently opened" list) stop working. Scan the current QR code. |
+| `ERR_NGROK_4018` (not authenticated) | No authtoken is saved for the ngrok you are running. Repeat setup step 3 with that same `ngrok`. |
+| `ERR_NGROK_105` (does not look like an authtoken) | The saved token is wrong. A common cause is saving the `YOUR_TOKEN_HERE` placeholder. Save the real one. |
+| `ERR_NGROK_121` (agent too old) | Run `ngrok update`. |
+| `Couldn't create a signed tunnel URL`, or Expo Go says you are not signed in to Expo CLI | Run `npx expo login` with the same account as Expo Go. |
+| The Expo tunnel crashes with `getaddrinfo ENOTFOUND …on.expo.app` | The Expo tunnel dropped (sleep or a network change). Restart `npx expo start --tunnel --clear` and use the new QR code. |
+
+**Security notes:**
+
+- While the tunnel runs, the backend is reachable from the internet.
+  - Every endpoint except `/health` still requires a signed-in user. This was
+    checked through the tunnel: unsigned and fake-token requests get 401.
+  - FastAPI's API docs page (`/docs`) is also public. It lists the endpoints
+    but returns no data.
+  - Stop the tunnel (Ctrl+C) when you finish testing.
+- The ngrok authtoken stays in ngrok's own config file in your user profile.
+  Never put it in `.env`, the repository, or chat.
+- The free ngrok plan allows 1 GB and 20,000 requests a month, which is
+  plenty for testing. ngrok shows a warning page to ordinary web browsers on
+  free domains; the app's requests are not affected.
+
+**Fallback without an account: a Cloudflare quick tunnel.** Install
+`cloudflared` (Windows: `winget install --id Cloudflare.cloudflared -e`) and
+run:
+
+```bash
+cloudflared tunnel --no-autoupdate --url http://localhost:8000
+```
+
+It prints a random `https://….trycloudflare.com` address. That address
+changes on every restart, so update `mobile/.env` and restart Expo with
+`--clear` each time. Quick tunnels have no uptime guarantee and are
+rate-limited: on campus Wi-Fi they often fail with status 429 for long
+periods (seen on 2026-12-03 and 2026-12-05), because many devices share one
+public address.
 
 `--host 0.0.0.0` (Option A) lets other devices on the network reach the
 backend. All endpoints except `/health` still require a signed-in user.
