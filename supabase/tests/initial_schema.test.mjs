@@ -9,6 +9,7 @@ const STAFF = '00000000-0000-0000-0000-000000000002';
 
 const TABLES = [
   'ai_analyses',
+  'ai_decisions', // LS-30
   'assignment_history', // LS-20
   'categories',
   'duplicate_candidates',

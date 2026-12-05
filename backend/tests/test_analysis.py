@@ -27,6 +27,9 @@ from app.ai.mock import MockProvider, always_fail, mock_output
 from app.ai.provider import AIProviderError, AnalysisOutput, AnalysisRequest, CategoryOption
 from app.analysis import AnalysisWorker, process_next
 from app.config import Settings
+from app.decision.mock import MockDecisionProvider, mock_decision
+from app.decision.provider import Decision, DecisionRequest
+from app.decision.service import DecisionRunner
 from tests.conftest import (
     FakeStorage,
     RecordingQueue,
@@ -81,13 +84,36 @@ def submit(
     return response.json() | {"submitter_id": student}
 
 
-def run_once(provider: Any, storage: FakeStorage, *, attempts: int = 3) -> tuple[Any, list]:
+def run_once(
+    provider: Any,
+    storage: FakeStorage,
+    *,
+    attempts: int = 3,
+    decision: DecisionRunner | None | str = "agree",
+) -> tuple[Any, list]:
+    """Process one pending analysis. By default the bounded decision agrees with the AI."""
     sleeps: list[float] = []
+    runner = _agreeing_runner(provider) if decision == "agree" else decision
     with app_db.connection() as conn:
         done = process_next(
-            conn, provider=provider, storage=storage, max_attempts=attempts, sleep=sleeps.append
+            conn,
+            provider=provider,
+            storage=storage,
+            max_attempts=attempts,
+            decision=runner,  # type: ignore[arg-type]
+            sleep=sleeps.append,
         )
     return done, sleeps
+
+
+def _agreeing_runner(ai_provider: Any) -> DecisionRunner:
+    """A decision mock that picks whatever category the AI mock picked for this request."""
+
+    def agree(request: DecisionRequest) -> Decision:
+        last = getattr(ai_provider, "last_output", None)
+        return mock_decision(request, label=last.category if last else None)
+
+    return DecisionRunner(provider=MockDecisionProvider(agree))
 
 
 def analyses(db: Db, report_id: str) -> list[dict[str, Any]]:
@@ -203,6 +229,9 @@ VALID_REPLY = json.dumps(
         "category": "Spills",
         "summary": "Water pooled on the gym floor.",
         "details": ["Puddle near the entrance"],
+        "visible_evidence": ["Water appears to be pooled on the floor"],
+        "photo_quality": "clear",
+        "note_agreement": "agrees",
         "priority": "medium",
         "potential_safety_hazard": True,
         "confidence": 0.8,

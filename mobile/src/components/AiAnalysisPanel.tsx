@@ -4,6 +4,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { confidenceLabel, failureReason, priorityLabel } from '@/report/analysisLabels';
 import { type Analysis, fetchAnalysis } from '@/report/tracking';
+import { reviewReasonText } from '@/review/review';
 import { colors, elevation, radius } from '@/theme';
 
 type LoadState =
@@ -146,16 +147,38 @@ function Body({ state, retry }: { state: LoadState; retry: () => void }) {
         <Text style={styles.meta}>{confidenceLabel(analysis.confidence)}</Text>
       ) : null}
 
+      <CategoryCheck analysis={analysis} />
+
+      {analysis.visible_evidence && analysis.visible_evidence.length > 0 ? (
+        <>
+          <Text style={styles.label}>What the photo appears to show (AI-observed)</Text>
+          {analysis.visible_evidence.map((item, index) => (
+            <Text key={`${index}-${item}`} style={styles.value}>
+              • {item}
+            </Text>
+          ))}
+        </>
+      ) : null}
+      {analysis.photo_quality ? (
+        <Text style={styles.meta}>
+          {PHOTO_QUALITY[analysis.photo_quality]}
+          {analysis.note_agreement ? ` ${NOTE_AGREEMENT[analysis.note_agreement]}` : ''}
+        </Text>
+      ) : null}
+
       {analysis.summary ? (
         <>
-          <Text style={styles.label}>Summary</Text>
+          <Text style={styles.label}>AI-generated summary</Text>
           <Text style={styles.value}>{analysis.summary}</Text>
+          <Text style={styles.meta}>
+            Written by AI and not checked. It may be inaccurate; rely on the photo.
+          </Text>
         </>
       ) : null}
 
       {analysis.details && analysis.details.length > 0 ? (
         <>
-          <Text style={styles.label}>Details</Text>
+          <Text style={styles.label}>AI-noted details</Text>
           {analysis.details.map((detail, index) => (
             <Text key={`${index}-${detail}`} style={styles.value}>
               • {detail}
@@ -163,6 +186,65 @@ function Body({ state, retry }: { state: LoadState; retry: () => void }) {
           ))}
         </>
       ) : null}
+    </View>
+  );
+}
+
+const PHOTO_QUALITY: Record<string, string> = {
+  clear: 'The AI judged the photo clear.',
+  partial: 'The AI judged the photo only partly clear.',
+  unclear: 'The AI could not make out the issue in the photo.',
+};
+const NOTE_AGREEMENT: Record<string, string> = {
+  agrees: 'The note matches the photo.',
+  no_note: 'There is no note.',
+  unclear: 'It could not tell whether the note matches the photo.',
+  conflicts: 'The note seems to describe a different issue.',
+};
+
+/**
+ * The bounded category check (LS-30): a choice among the configured
+ * categories with its probability, and whether it allowed automatic routing.
+ * It is decision evidence for staff, not a confirmed fact.
+ */
+function CategoryCheck({ analysis }: { analysis: Analysis }) {
+  const decision = analysis.decision;
+  if (!decision) {
+    if (analysis.uncertain) return null; // Uncertain results are never checked.
+    return (
+      <Text style={styles.meta}>
+        No category check was made, so this report was not routed automatically.
+      </Text>
+    );
+  }
+  if (decision.processing_status === 'failed') {
+    return (
+      <View accessible style={styles.check}>
+        <Text style={styles.checkTitle}>✕ Category check failed</Text>
+        <Text style={styles.body}>
+          {failureReason(decision.error)} The report was sent to manual review.
+        </Text>
+      </View>
+    );
+  }
+  const chosen = decision.chosen_category?.name ?? 'No category fits';
+  const agrees =
+    decision.chosen_category !== null && decision.chosen_category.id === analysis.category?.id;
+  const probability =
+    decision.probability !== null ? ` (${Math.round(decision.probability * 100)}%)` : '';
+  const outcome =
+    decision.outcome === 'auto_route'
+      ? 'Allowed automatic routing by the routing rules.'
+      : `Sent to manual review: ${reviewReasonText(decision.outcome_reason ?? '')}`;
+  return (
+    <View accessible style={styles.check}>
+      <Text style={styles.checkTitle}>Category check (bounded choice)</Text>
+      <Text style={styles.value}>
+        {chosen}
+        {probability}
+        {decision.chosen_category ? (agrees ? ' — agrees with the AI' : ' — differs from the AI') : ''}
+      </Text>
+      <Text style={styles.body}>{outcome}</Text>
     </View>
   );
 }
@@ -226,6 +308,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   uncertainTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+  check: {
+    marginTop: 12,
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  checkTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
   notice: {
     marginTop: 10,
     padding: 10,

@@ -23,3 +23,6 @@ Thumbs.db
 
 # LS-24 audit: built web app scanned by scripts/secret_scan.py
 build-web/
+
+# LS-30 live evaluation output (contains real report notes; summarized in docs instead)
+backend/evaluation/results/

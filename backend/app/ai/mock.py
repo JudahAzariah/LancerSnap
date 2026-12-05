@@ -15,6 +15,7 @@ class MockProvider:
     def __init__(self, behavior: Callable[[AnalysisRequest], AnalysisOutput] | None = None):
         self._behavior = behavior
         self.requests: list[AnalysisRequest] = []
+        self.last_output: AnalysisOutput | None = None
 
     @property
     def name(self) -> str:
@@ -26,9 +27,9 @@ class MockProvider:
 
     def analyze(self, request: AnalysisRequest) -> AnalysisOutput:
         self.requests.append(request)
-        if self._behavior is not None:
-            return self._behavior(request)
-        return mock_output(request)
+        output = self._behavior(request) if self._behavior is not None else mock_output(request)
+        self.last_output = output
+        return output
 
 
 def mock_output(request: AnalysisRequest, **overrides: object) -> AnalysisOutput:
@@ -37,6 +38,9 @@ def mock_output(request: AnalysisRequest, **overrides: object) -> AnalysisOutput
         "category": request.categories[0].name if request.categories else None,
         "summary": f"[Mock analysis] Reported issue at {request.location_name}.",
         "details": ["Mock result: no AI service was called."],
+        "visible_evidence": ["Mock result: no photo was examined."],
+        "photo_quality": "partial",
+        "note_agreement": "unclear",
         "priority": "low",
         "potential_safety_hazard": False,
         "confidence": 0.0,

@@ -59,6 +59,28 @@ class Settings(BaseSettings):
     # RC-02). An implementation choice, not an SDD value: tune it from real use.
     ai_confidence_threshold: float = 0.6
 
+    # Bounded decision layer (LS-30). Which provider makes the bounded category
+    # and routing decision after a confident AI analysis:
+    #   "disabled" - no bounded decision: every analyzed report goes to manual
+    #                review (owner's decision, 2026-12-03)
+    #   "mock"     - built-in fake decisions, no network calls, no cost
+    #   "jev"      - Jev via the TypeSafe API (needs TYPESAFE_API_KEY)
+    decision_provider: str = "disabled"
+    # SECRET. TypeSafe API key. Server-side only, never in the mobile app.
+    typesafe_api_key: str = ""
+    # Pinned, so thresholds tuned against it keep their meaning (TypeSafe docs).
+    decision_model: str = "jev-1.14.0"
+    # Total time budget per decision, including one retry.
+    decision_timeout_seconds: float = 20.0
+    # Policy thresholds (app/decision/policy.py). Implementation choices, not SDD
+    # values: start conservative and tune from a labelled evaluation set.
+    # Minimum probability of the chosen category for automatic routing.
+    decision_min_probability: float = 0.8
+    # Minimum probability that the photo evidence is enough to identify the issue.
+    decision_min_evidence: float = 0.7
+    # Minimum probability that the note and the photo describe the same issue.
+    decision_min_consistency: float = 0.5
+
     # Duplicate detection (LS-15, OQ-04). Reports at the same location within
     # this many hours of each other can be paired as possible duplicates.
     duplicate_window_hours: float = 72

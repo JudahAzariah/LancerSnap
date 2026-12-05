@@ -29,6 +29,8 @@ from app.ai import AIProvider, AIProviderError, AnalysisOutput, AnalysisRequest
 from app.ai.images import prepare_image
 from app.ai.provider import CategoryOption
 from app.db import Connection
+from app.decision.service import DecisionRunner, run_decision
+from app.decision.service import build_request as build_decision_request
 from app.duplicates import DEFAULT_TEXT_THRESHOLD, DEFAULT_WINDOW_HOURS, detect_duplicates
 from app.notifications import get_notifier
 from app.storage import MediaStorage, StorageError
@@ -58,6 +60,7 @@ def process_next(
     max_attempts: int,
     confidence_threshold: float = DEFAULT_CONFIDENCE_THRESHOLD,
     find_duplicates: Callable[[Connection, UUID], object] | None = None,
+    decision: DecisionRunner | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> UUID | None:
     """Run the oldest pending analysis. Returns its id, or None if none was waiting.
@@ -110,6 +113,7 @@ def process_next(
                     suggested_category_id = %s, summary = %s, details = %s,
                     suggested_priority = %s, is_potential_safety_hazard = %s,
                     confidence = %s, is_uncertain = %s, uncertainty_reason = %s,
+                    visible_evidence = %s, photo_quality = %s, note_agreement = %s,
                     provider = %s, model = %s, completed_at = now()
                 where id = %s
                 """,
@@ -122,17 +126,49 @@ def process_next(
                     round(output.confidence, 3),
                     output.uncertain,
                     output.uncertainty_reason,
+                    Jsonb(output.visible_evidence),
+                    output.photo_quality,
+                    output.note_agreement,
                     provider.name,
                     provider.model,
                     analysis_id,
                 ),
             )
+            # A confident result gets a bounded decision (LS-30) before routing.
+            # An uncertain one goes to manual review anyway, so none is requested.
+            if decision is not None and category_id is not None and not output.uncertain:
+                safe_run_decision(
+                    db,
+                    decision,
+                    report_id=UUID(str(row["report_id"])),
+                    analysis_id=analysis_id,
+                    analysis_category_id=category_id,
+                    request=build_decision_request(
+                        output,
+                        note=row["note"],
+                        location_name=row["location_name"],
+                        categories=categories,
+                    ),
+                )
         # With the category known (or not), look for possible duplicates (LS-15).
         report_id = UUID(str(row["report_id"]))
         (find_duplicates or safe_detect_duplicates)(db, report_id)
         # Send it to a team if the result is confident and a rule matches (LS-16).
         safe_route_report(db, report_id)
     return analysis_id
+
+
+def safe_run_decision(db: Connection, runner: DecisionRunner, **kwargs: Any) -> None:
+    """A bounded decision that can never undo or block the analysis.
+
+    It runs in a savepoint. If even recording it fails, no decision row exists
+    and routing sends the report to manual review (`decision_unavailable`).
+    """
+    try:
+        with db.transaction():
+            run_decision(db, runner, **kwargs)
+    except Exception:
+        logger.exception("Recording the bounded decision failed: %s", kwargs.get("report_id"))
 
 
 def safe_route_report(db: Connection, report_id: UUID) -> object:
@@ -191,7 +227,14 @@ def apply_safety_rules(output: AnalysisOutput, *, confidence_threshold: float) -
     changes: dict[str, object] = {}
     if output.potential_safety_hazard and output.priority != "high":
         changes["priority"] = "high"
-    if output.confidence < confidence_threshold and not output.uncertain:
+    # LS-30: weak evidence is uncertainty, whatever the AI's confidence says.
+    if not output.uncertain and output.photo_quality == "unclear":
+        changes["uncertain"] = True
+        changes["uncertainty_reason"] = "The photo does not clearly show the issue."
+    elif not output.uncertain and output.note_agreement == "conflicts":
+        changes["uncertain"] = True
+        changes["uncertainty_reason"] = "The note describes a different issue from the photo."
+    elif output.confidence < confidence_threshold and not output.uncertain:
         changes["uncertain"] = True
         changes["uncertainty_reason"] = (
             f"Low AI confidence ({output.confidence:.2f}); a person should check the category."
@@ -363,9 +406,11 @@ class AnalysisWorker:
         max_attempts: int,
         confidence_threshold: float = DEFAULT_CONFIDENCE_THRESHOLD,
         find_duplicates: Callable[[Connection, UUID], object] | None = None,
+        decision: DecisionRunner | None = None,
         poll_seconds: float = 60.0,
     ) -> None:
         self._find_duplicates = find_duplicates
+        self._decision = decision
         self._provider = provider
         self._storage = storage
         self._connect = connect
@@ -408,6 +453,7 @@ class AnalysisWorker:
                     max_attempts=self._max_attempts,
                     confidence_threshold=self._confidence_threshold,
                     find_duplicates=self._find_duplicates,
+                    decision=self._decision,
                     sleep=self._sleep,
                 )
             if done is None:
