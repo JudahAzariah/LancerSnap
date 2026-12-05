@@ -19,6 +19,16 @@ report's status, category, or team by itself. Staff confirm or correct it.
 | `confidence` | number from 0 to 1 | The AI's own confidence in its category. Stored to 3 decimal places. |
 | `uncertain` | true / false | The result should not be relied on without a closer human look (RC-02). |
 | `uncertainty_reason` | text up to 300 characters, or `null` | Why it is uncertain. Required when `uncertain` is true; always `null` otherwise. |
+| `visible_evidence` | list of 0–5 texts, each up to 200 characters | **LS-30.** Only what the photo itself visibly shows, in cautious words ("appears damaged"), most important first. Nothing from the note, nothing inferred. This, not the summary, is what the bounded decision layer receives. |
+| `photo_quality` | `clear`, `partial`, or `unclear` | **LS-30.** How clearly the photo shows the issue. `unclear` always makes the result uncertain. |
+| `note_agreement` | `agrees`, `no_note`, `unclear`, or `conflicts` | **LS-30.** Whether the student's note describes what the photo shows. `conflicts` always makes the result uncertain. |
+
+The `summary` and `details` are **AI-generated text**. The prompt tells the AI
+to claim no more than the photo shows and to attribute anything known only
+from the note. Staff see the summary labelled "AI-generated summary … may be
+inaccurate". Whether a report is routed automatically is decided afterwards
+by the bounded decision layer and its policy ([Bounded-Decisions.md](Bounded-Decisions.md)),
+never by the summary.
 
 ## Safe repairs (LS-29)
 
@@ -110,6 +120,10 @@ rules (`apply_safety_rules()` in `backend/app/analysis.py`):
    the AI already gave its own reason. The confidence value itself is kept.
    The threshold is an implementation choice, not an SDD value; tune it from
    real use.
+
+3. **Weak evidence is always uncertain** (LS-30). A `photo_quality` of
+   `unclear` or a `note_agreement` of `conflicts` marks the result uncertain,
+   whatever the AI's confidence.
 
 The result stays a recommendation. Nothing acts on it automatically: the
 report's status, team, assignee, and category are unchanged; no notification

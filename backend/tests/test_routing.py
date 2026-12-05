@@ -39,6 +39,21 @@ def add_rule(
     return UUID(str(row["id"]))
 
 
+def approve(
+    db: Db, report_id: UUID, *, outcome: str = "auto_route", reason: str | None = None
+) -> None:
+    """Record a bounded decision (LS-30) for the report's newest analysis."""
+    db.execute(
+        """
+        insert into public.ai_decisions (report_id, analysis_id, processing_status, provider,
+            outcome, outcome_reason)
+        select report_id, id, 'succeeded', 'mock', %s, %s from public.ai_analyses
+        where report_id = %s order by created_at desc limit 1
+        """,
+        (outcome, reason, report_id),
+    )
+
+
 def route(report_id: UUID) -> Any:
     with app_db.connection() as conn:
         return route_report(conn, report_id)
@@ -107,6 +122,7 @@ def test_a_confident_matching_report_is_assigned_to_the_team(db: Db) -> None:
     lighting, team = add_category(db, "Lighting"), create_team(db)
     rule = add_rule(db, lighting, team)
     report = make_report(db, create_location(db), category=lighting)
+    approve(db, report)
 
     assert route(report) == Routed(team_id=team, rule_id=rule)
     row = report_row(db, report)
@@ -143,6 +159,7 @@ def test_reports_that_cannot_be_routed_go_to_manual_review(db: Db, setup: str, r
     add_rule(db, lighting, create_team(db))
     location = create_location(db)
     report = make_report(db, location, category=plumbing if setup == "no_rule" else lighting)
+    approve(db, report)
     if setup == "no_analysis":
         db.execute("delete from public.ai_analyses where report_id = %s", (report,))
     if setup in ("uncertain", "no_category"):
@@ -169,6 +186,7 @@ def test_a_report_already_being_handled_is_never_rerouted(db: Db) -> None:
     first, second = create_team(db), create_team(db)
     rule = add_rule(db, lighting, first)
     report = make_report(db, create_location(db), category=lighting)
+    approve(db, report)
     route(report)
     db.execute("update public.routing_rules set team_id = %s where id = %s", (second, rule))
 

@@ -6,8 +6,9 @@ Sends a report to a team using the administrator-configured rules in
 the rules and routing changes, with no code or app change (RC-04).
 
 A report is **routed** when it is waiting for routing, its newest AI analysis
-succeeded with a confident result (a category, not uncertain), and an active
-rule matches its category at an active team. A rule for the report's own
+succeeded with a confident result (a category, not uncertain), the bounded
+decision for that analysis (LS-30, `app/decision/`) allowed automatic routing,
+and an active rule matches its category at an active team. A rule for the report's own
 location wins over a category-wide rule. It is assigned to the rule's **team**,
 never to a person (RC-05).
 
@@ -18,7 +19,11 @@ Otherwise it goes to **manual review** (LS-17), with the reason recorded in
 * `ai_unavailable`: there is no AI analysis (turned off, or never ran);
 * `uncertain`: the AI result was uncertain;
 * `no_category`: the AI suggested no category;
-* `no_matching_rule`: no active rule for the category.
+* `no_matching_rule`: no active rule for the category;
+* LS-30 bounded decision: `decision_unavailable` (none recorded: turned off,
+  or it could not be saved), `decision_failed`, `decision_no_category`,
+  `models_disagree`, `low_confidence`, `insufficient_evidence`, or
+  `conflicting_evidence` (see `app/decision/policy.py`).
 
 A report in review is assigned to the configured manual-review team (the one
 team with `is_manual_review`), if there is an active one; otherwise it stays
@@ -41,7 +46,19 @@ from app.db import Connection
 from app.notifications import record_status_change
 
 ReviewReason = Literal[
-    "ai_failed", "ai_unavailable", "uncertain", "no_category", "no_matching_rule"
+    "ai_failed",
+    "ai_unavailable",
+    "uncertain",
+    "no_category",
+    "no_matching_rule",
+    # LS-30: the bounded decision layer (app/decision/policy.py).
+    "decision_unavailable",
+    "decision_failed",
+    "decision_no_category",
+    "models_disagree",
+    "low_confidence",
+    "insufficient_evidence",
+    "conflicting_evidence",
 ]
 SkipReason = Literal["not_found", "already_routed", "analysis_pending"]
 
@@ -209,6 +226,8 @@ def route_report(db: Connection, report_id: UUID) -> RoutingOutcome:
             reason = "uncertain"
         elif analysis.category_id is None:
             reason = "no_category"
+        elif (blocked := _decision_blocks(db, analysis.id)) is not None:
+            reason = blocked
         else:
             match = find_rule(db, analysis.category_id, report["location_id"])
             if match is not None:
@@ -226,6 +245,26 @@ def route_report(db: Connection, report_id: UUID) -> RoutingOutcome:
     review_team = manual_review_team(db)
     _assign(db, report, team_id=review_team or report["assigned_team_id"], review_reason=reason)
     return InReview(reason=reason, team_id=review_team)
+
+
+def _decision_blocks(db: Connection, analysis_id: UUID) -> ReviewReason | None:
+    """Why the bounded decision for this analysis stops automatic routing, if it does (LS-30).
+
+    Only a recorded `auto_route` outcome allows routing. No decision at all
+    (turned off, or recording it failed) is never treated as a yes.
+    """
+    row = db.execute(
+        """
+        select outcome, outcome_reason from public.ai_decisions
+        where analysis_id = %s order by created_at desc, id desc limit 1
+        """,
+        (analysis_id,),
+    ).fetchone()
+    if row is None:
+        return "decision_unavailable"
+    if row["outcome"] == "auto_route":
+        return None
+    return row["outcome_reason"] or "decision_failed"
 
 
 def route_manually(

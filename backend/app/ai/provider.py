@@ -25,6 +25,11 @@ MAX_DETAIL_LENGTH = 200
 MAX_REASON_LENGTH = 300
 
 Priority = Literal["low", "medium", "high"]
+# LS-30 evidence fields: fixed choices, so they can be checked, not just read.
+PhotoQuality = Literal["clear", "partial", "unclear"]
+NoteAgreement = Literal["agrees", "no_note", "unclear", "conflicts"]
+PHOTO_QUALITIES: tuple[str, ...] = ("clear", "partial", "unclear")
+NOTE_AGREEMENTS: tuple[str, ...] = ("agrees", "no_note", "unclear", "conflicts")
 
 
 @dataclass(frozen=True)
@@ -68,8 +73,16 @@ class AnalysisOutput(BaseModel):
     category: str | None
     # One short sentence for staff.
     summary: str = Field(min_length=1, max_length=MAX_SUMMARY_LENGTH)
-    # Key visible facts about the issue, most important first.
+    # Key facts about the issue, from the photo or the note, most important first.
     details: list[str] = Field(max_length=MAX_DETAILS)
+    # LS-30 evidence, kept apart from the generated summary: only what the photo
+    # itself visibly shows, in cautious words ("appears damaged"), most
+    # important first. Nothing from the note and nothing inferred.
+    visible_evidence: list[str] = Field(max_length=MAX_DETAILS)
+    # How clearly the photo shows the issue.
+    photo_quality: PhotoQuality
+    # Whether the student's note agrees with what the photo shows.
+    note_agreement: NoteAgreement
     priority: Priority
     potential_safety_hazard: bool
     # The AI's own confidence in its category, from 0 to 1.
@@ -81,9 +94,10 @@ class AnalysisOutput(BaseModel):
     def _consistent(self) -> Self:
         self.summary = self.summary.strip()
         self.details = [item.strip() for item in self.details if item.strip()]
+        self.visible_evidence = [item.strip() for item in self.visible_evidence if item.strip()]
         if not self.summary:
             raise ValueError("summary is blank")
-        if any(len(item) > MAX_DETAIL_LENGTH for item in self.details):
+        if any(len(item) > MAX_DETAIL_LENGTH for item in self.details + self.visible_evidence):
             raise ValueError("a detail is too long")
         if self.category is None and not self.uncertain:
             # "No category fits" is itself uncertainty and must be flagged (RC-02).
@@ -108,6 +122,9 @@ def output_json_schema(category_names: list[str]) -> dict[str, object]:
             "category": category,
             "summary": {"type": "string"},
             "details": {"type": "array", "items": {"type": "string"}},
+            "visible_evidence": {"type": "array", "items": {"type": "string"}},
+            "photo_quality": {"type": "string", "enum": list(PHOTO_QUALITIES)},
+            "note_agreement": {"type": "string", "enum": list(NOTE_AGREEMENTS)},
             "priority": {"type": "string", "enum": ["low", "medium", "high"]},
             "potential_safety_hazard": {"type": "boolean"},
             "confidence": {"type": "number"},
@@ -118,6 +135,9 @@ def output_json_schema(category_names: list[str]) -> dict[str, object]:
             "category",
             "summary",
             "details",
+            "visible_evidence",
+            "photo_quality",
+            "note_agreement",
             "priority",
             "potential_safety_hazard",
             "confidence",
@@ -151,10 +171,11 @@ def repair_payload(data: dict[str, Any]) -> dict[str, Any]:
     summary = fixed.get("summary")
     if isinstance(summary, str):
         fixed["summary"] = _shorten(summary, MAX_SUMMARY_LENGTH)
-    details = fixed.get("details")
-    if isinstance(details, list) and all(isinstance(item, str) for item in details):
-        kept = [_shorten(item, MAX_DETAIL_LENGTH) for item in details if item.strip()]
-        fixed["details"] = kept[:MAX_DETAILS]
+    for key in ("details", "visible_evidence"):
+        items = fixed.get(key)
+        if isinstance(items, list) and all(isinstance(item, str) for item in items):
+            kept = [_shorten(item, MAX_DETAIL_LENGTH) for item in items if item.strip()]
+            fixed[key] = kept[:MAX_DETAILS]
     confidence = fixed.get("confidence")
     if isinstance(confidence, (int, float)) and not isinstance(confidence, bool):
         fixed["confidence"] = min(1.0, max(0.0, float(confidence)))

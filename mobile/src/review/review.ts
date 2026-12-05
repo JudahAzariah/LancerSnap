@@ -9,7 +9,15 @@ export type ReviewReason =
   | 'ai_unavailable'
   | 'uncertain'
   | 'no_category'
-  | 'no_matching_rule';
+  | 'no_matching_rule'
+  // LS-30: the bounded decision layer.
+  | 'decision_unavailable'
+  | 'decision_failed'
+  | 'decision_no_category'
+  | 'models_disagree'
+  | 'low_confidence'
+  | 'insufficient_evidence'
+  | 'conflicting_evidence';
 
 export type ReviewItem = {
   id: string;
@@ -36,6 +44,13 @@ const REASONS: Record<ReviewReason, string> = {
   uncertain: 'The AI was not sure about this report.',
   no_category: 'The AI suggested no category.',
   no_matching_rule: 'No routing rule matches the suggested category.',
+  decision_unavailable: 'No category check was made, so it was not routed automatically.',
+  decision_failed: 'The category check could not be completed.',
+  decision_no_category: 'The category check found no category that fits.',
+  models_disagree: 'The AI and the category check chose different categories.',
+  low_confidence: 'The category check was not confident enough.',
+  insufficient_evidence: 'The photo does not show enough to identify the issue.',
+  conflicting_evidence: 'The photo and the note seem to describe different issues.',
 };
 
 export function reviewReasonText(reason: string): string {

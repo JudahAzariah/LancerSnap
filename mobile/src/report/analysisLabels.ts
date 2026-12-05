@@ -29,6 +29,9 @@ const FAILURE_REASON: Record<string, string> = {
   unsupported_image: 'The photo could not be read.',
   photo_missing: 'The report has no photo to analyze.',
   photo_unavailable: 'The photo could not be loaded for analysis.',
+  // LS-30: the bounded category check.
+  invalid_category: 'The check chose a category that is not in use.',
+  error: 'Something went wrong in the check.',
 };
 
 export function failureReason(code: string | null): string {

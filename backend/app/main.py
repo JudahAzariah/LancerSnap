@@ -33,6 +33,8 @@ from app.api import (
     workflow,
 )
 from app.config import Settings, get_settings
+from app.decision import DecisionNotConfigured, get_decision_runner
+from app.decision.service import DecisionRunner
 from app.notifications import (
     InAppChannel,
     NoNotifier,
@@ -59,6 +61,7 @@ def build_analysis_queue(settings: Settings) -> AnalysisQueue:
     if storage is None or not settings.database_url:
         logger.error("AI analysis is off: database or photo storage is not configured")
         return DisabledQueue()
+    decision = build_decision_runner(settings)
     worker = AnalysisWorker(
         provider=provider,
         storage=storage,
@@ -70,10 +73,25 @@ def build_analysis_queue(settings: Settings) -> AnalysisQueue:
             window_hours=settings.duplicate_window_hours,
             text_threshold=settings.duplicate_text_threshold,
         ),
+        decision=decision,
     )
     worker.start()
     logger.info("AI analysis is on: %s / %s", provider.name, provider.model)
     return worker
+
+
+def build_decision_runner(settings: Settings) -> DecisionRunner | None:
+    """The bounded decision layer (LS-30). Without it, nothing is routed automatically."""
+    try:
+        runner = get_decision_runner(settings)
+    except DecisionNotConfigured as error:
+        logger.error("Bounded decisions are off, so every report goes to manual review: %s", error)
+        return None
+    if runner is None:
+        logger.info("Bounded decisions are off (DECISION_PROVIDER=disabled): manual review only")
+        return None
+    logger.info("Bounded decisions are on: %s / %s", runner.provider.name, runner.provider.model)
+    return runner
 
 
 def build_notifier(settings: Settings) -> Notifier:

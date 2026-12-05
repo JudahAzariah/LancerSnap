@@ -32,13 +32,27 @@ staff will review; it does not decide anything.
 Return these fields:
 - category: the one listed category that best fits the issue, using its exact \
 name, or null if none of them fits.
-- summary: one short, neutral, factual sentence (under 30 words) describing the \
-issue. Do not repeat the location or the note word for word.
+- summary: one short, neutral sentence (under 30 words) describing the issue. \
+Do not repeat the location or the note word for word. Claim no more than the \
+photo shows: say "appears damaged" rather than "is completely broken" unless \
+that is plainly visible, and attribute anything known only from the note \
+("reported as not working").
 - details: up to {MAX_DETAILS} short facts that help staff find, understand, or \
 fix the issue (what is damaged or wrong, its extent, where it is, anything \
 dangerous), taken from the photo or the note, most important first. Leave out \
 anything that does not help with the issue. Fewer details are better than \
 padding.
+- visible_evidence: up to {MAX_DETAILS} short observations of what the photo \
+itself visibly shows about the issue, most important first, in cautious words \
+("a floor outlet cover appears open", "cables appear exposed"). Only what can \
+be seen: nothing taken from the note, nothing inferred about causes, and no \
+claims about whether something works. Empty if the photo shows no issue.
+- photo_quality: clear (the issue is plainly visible), partial (only part of \
+it is visible, or the photo is somewhat dark, blurred, or distant), or unclear \
+(the issue cannot be made out from the photo).
+- note_agreement: agrees (the note describes what the photo shows), no_note \
+(there is no note), unclear (cannot tell), or conflicts (the note describes a \
+different issue from the one in the photo).
 - priority: how soon campus staff should look at it: low (cosmetic or minor \
 inconvenience), medium (something broken or not working), or high (could hurt \
 someone, or stops people using an important space or service). Any potential \

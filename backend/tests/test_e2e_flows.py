@@ -32,7 +32,7 @@ from tests.conftest import (
     create_team,
     create_user,
 )
-from tests.test_analysis import jpeg
+from tests.test_analysis import _agreeing_runner, jpeg
 from tests.test_analysis_schema import add_category
 from tests.test_routing import add_rule
 
@@ -125,6 +125,7 @@ def run_ai(provider: MockProvider, storage: FakeStorage, attempts: int = 2) -> N
                 storage=storage,
                 max_attempts=attempts,
                 find_duplicates=find_duplicates,
+                decision=_agreeing_runner(provider),  # LS-30: a confirming bounded decision.
                 sleep=lambda _: None,
             )
         if done is None:

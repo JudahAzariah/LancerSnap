@@ -16,7 +16,8 @@ The PostgreSQL schema for LancerSnap, as created by the migrations in
 | Routing rules | `routing_rules` | "Reports of this category (optionally at this location) go to this team." |
 | Reports | `reports` | A submitted campus issue report. |
 | Report media | `report_media` | A reference to a photograph held in private object storage. |
-| AI analysis | `ai_analyses` | One AI analysis attempt for a report. Advisory only. |
+| AI analysis | `ai_analyses` | One AI analysis attempt for a report. Advisory only. Since LS-30 it also stores the observed evidence (`visible_evidence`, `photo_quality`, `note_agreement`) apart from the AI-written summary. |
+| AI analysis | `ai_decisions` | One bounded decision (LS-30) on an analysis: the chosen option, raw probabilities, provider request id, and the policy outcome (`auto_route` or `manual_review` with a reason). Backend only; never generated prose. See [Bounded-Decisions.md](Bounded-Decisions.md). |
 | Duplicate candidates | `duplicate_candidates` | A suggestion that two reports may describe the same issue. |
 | Status history | `status_history` | One status change: from, to, who, when, optional note. |
 | Status history | `assignment_history` | One team or assignee change: from, to, who, when, optional staff-only note (LS-20). |
@@ -37,6 +38,7 @@ erDiagram
     teams |o--o{ reports : "assigned to"
     reports ||--o{ report_media : has
     reports ||--o{ ai_analyses : "analyzed by"
+    ai_analyses ||--o{ ai_decisions : "checked by"
     reports ||--o{ duplicate_candidates : "may duplicate"
     reports ||--o{ status_history : records
     reports ||--o{ assignment_history : "handled by"
@@ -171,6 +173,7 @@ directly with a user's token, the policies in
 | `reports` | own reports | reports assigned to a team they belong to | all |
 | `report_media`, `ai_analyses`, `status_history` | for reports they can see | for reports they can see | all |
 | `duplicate_candidates` | none | for reports assigned to their team | all |
+| `assignment_history`, `ai_decisions` | none | none (read through the backend) | none (read through the backend) |
 | `notifications` | own | own | all |
 | `profiles` | own | own | all |
 | `teams`, `team_members` | none / own rows | own team / own rows | all |

@@ -65,6 +65,10 @@ export type Analysis = {
   category: { id: string; name: string } | null;
   summary: string | null;
   details: string[] | null;
+  /** LS-30: what the photo visibly shows, kept apart from the summary. */
+  visible_evidence?: string[] | null;
+  photo_quality?: 'clear' | 'partial' | 'unclear' | null;
+  note_agreement?: 'agrees' | 'no_note' | 'unclear' | 'conflicts' | null;
   priority: 'low' | 'medium' | 'high' | null;
   potential_safety_hazard: boolean | null;
   confidence: number | null;
@@ -73,6 +77,23 @@ export type Analysis = {
   error: string | null;
   created_at: string;
   completed_at: string | null;
+  /** LS-30: the bounded category check made on this analysis, if any. */
+  decision?: BoundedDecision | null;
+};
+
+/** A bounded decision (LS-30): a choice among the offered categories, never prose. */
+export type BoundedDecision = {
+  processing_status: 'succeeded' | 'failed';
+  error: string | null;
+  provider: string;
+  model: string | null;
+  chosen_label: string | null;
+  chosen_category: { id: string; name: string } | null;
+  probability: number | null;
+  evidence_sufficient: number | null;
+  evidence_consistent: number | null;
+  outcome: 'auto_route' | 'manual_review';
+  outcome_reason: string | null;
 };
 
 /** The current analysis, or null if the report has never been analyzed. */

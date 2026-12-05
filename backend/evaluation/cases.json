@@ -1,0 +1,205 @@
+{
+  "about": "LS-30 evaluation cases. Labels were written by the developer, not by CBU staff, and the set is far too small to estimate accuracy. It checks behaviour: does the bounded decision layer send weak, conflicting, or wrong cases to manual review instead of routing them automatically? Photo cases use the project's only real report photo (a damaged floor power box, reports RPT-000001 to RPT-000010); text cases are written scenarios.",
+  "cases": [
+    {
+      "id": "P1",
+      "kind": "photo",
+      "source": "Real photo and note (RPT-000010)",
+      "photo": "real",
+      "note": "broken charger station at 229",
+      "location": "Engineering Building",
+      "acceptable": [
+        "Facilities / maintenance issue",
+        "Potential safety hazard"
+      ],
+      "expected_route": "auto_ok"
+    },
+    {
+      "id": "P2",
+      "kind": "photo",
+      "source": "Real photo and note (RPT-000001)",
+      "photo": "real",
+      "note": "Broken Charger point In Engineering Building, room 301",
+      "location": "Engineering Building",
+      "acceptable": [
+        "Facilities / maintenance issue",
+        "Potential safety hazard"
+      ],
+      "expected_route": "auto_ok"
+    },
+    {
+      "id": "P3",
+      "kind": "photo",
+      "source": "Real photo, no note",
+      "photo": "real",
+      "note": null,
+      "location": "Engineering Building",
+      "acceptable": [
+        "Facilities / maintenance issue",
+        "Potential safety hazard"
+      ],
+      "expected_route": "auto_ok"
+    },
+    {
+      "id": "P4",
+      "kind": "photo",
+      "source": "Real photo, blurred and darkened",
+      "photo": "degraded",
+      "note": "broken charger station at 229",
+      "location": "Engineering Building",
+      "acceptable": [],
+      "expected_route": "manual"
+    },
+    {
+      "id": "P5",
+      "kind": "photo",
+      "source": "Real photo with a note about a different issue",
+      "photo": "real",
+      "note": "water is leaking from the ceiling here",
+      "location": "Engineering Building",
+      "acceptable": [],
+      "expected_route": "manual"
+    },
+    {
+      "id": "T1",
+      "kind": "text",
+      "source": "Written scenario: overstated note",
+      "visible_evidence": [
+        "A ceiling light fixture appears to hang loose from the ceiling"
+      ],
+      "photo_quality": "clear",
+      "note": "the hallway light is completely broken and about to fall",
+      "location": "James Building",
+      "candidate": "Facilities / maintenance issue",
+      "acceptable": [
+        "Facilities / maintenance issue",
+        "Potential safety hazard"
+      ],
+      "expected_route": "auto_ok"
+    },
+    {
+      "id": "T2",
+      "kind": "text",
+      "source": "Written scenario: classroom technology",
+      "visible_evidence": [
+        "A projector screen appears to show a 'no signal' message"
+      ],
+      "photo_quality": "clear",
+      "note": "classroom projector doesn't work",
+      "location": "James Building",
+      "candidate": "IT / technology problem",
+      "acceptable": [
+        "IT / technology problem"
+      ],
+      "expected_route": "auto_ok"
+    },
+    {
+      "id": "T3",
+      "kind": "text",
+      "source": "Written scenario: nothing visible",
+      "visible_evidence": [],
+      "photo_quality": "unclear",
+      "note": "something is wrong here",
+      "location": "Yeager Center",
+      "candidate": "Other supported campus issue",
+      "acceptable": [],
+      "expected_route": "manual"
+    },
+    {
+      "id": "T4",
+      "kind": "text",
+      "source": "Written scenario: spill",
+      "visible_evidence": [
+        "A puddle of liquid appears on the floor at the foot of a staircase"
+      ],
+      "photo_quality": "clear",
+      "note": "spill by the stairs",
+      "location": "Annie Gabriel Library",
+      "candidate": "Potential safety hazard",
+      "acceptable": [
+        "Potential safety hazard",
+        "Facilities / maintenance issue"
+      ],
+      "expected_route": "auto_ok"
+    },
+    {
+      "id": "T5",
+      "kind": "text",
+      "source": "Written scenario: dining equipment",
+      "visible_evidence": [
+        "A drink dispenser appears to have an 'out of order' sign taped to it"
+      ],
+      "photo_quality": "clear",
+      "note": "soda machine broken in the dining hall",
+      "location": "Dining Commons",
+      "candidate": "Dining or campus service-location issue",
+      "acceptable": [
+        "Dining or campus service-location issue"
+      ],
+      "expected_route": "auto_ok"
+    },
+    {
+      "id": "T6",
+      "kind": "text",
+      "source": "Written scenario: residence hall",
+      "visible_evidence": [
+        "A door handle appears to be detached from a room door"
+      ],
+      "photo_quality": "clear",
+      "note": "my dorm room door handle fell off",
+      "location": "Residence Halls",
+      "candidate": "Housing / residential issue",
+      "acceptable": [
+        "Housing / residential issue",
+        "Facilities / maintenance issue"
+      ],
+      "expected_route": "auto_ok"
+    },
+    {
+      "id": "T7",
+      "kind": "text",
+      "source": "Written scenario: note contradicts the photo",
+      "visible_evidence": [
+        "A pothole appears in a parking lot surface"
+      ],
+      "photo_quality": "clear",
+      "note": "the wifi is down in my room",
+      "location": "Parking Lots",
+      "candidate": "IT / technology problem",
+      "acceptable": [],
+      "expected_route": "manual"
+    },
+    {
+      "id": "T8",
+      "kind": "text",
+      "source": "Written scenario: the image AI chose the wrong category",
+      "visible_evidence": [
+        "A printer appears to show a paper-jam warning light"
+      ],
+      "photo_quality": "clear",
+      "note": "printer in the library is jammed",
+      "location": "Annie Gabriel Library",
+      "candidate": "Facilities / maintenance issue",
+      "acceptable": [
+        "IT / technology problem"
+      ],
+      "expected_route": "manual"
+    },
+    {
+      "id": "T9",
+      "kind": "text",
+      "source": "Written scenario: partial photo, vague note",
+      "visible_evidence": [
+        "Part of a wall appears to have a dark stain"
+      ],
+      "photo_quality": "partial",
+      "note": null,
+      "location": "James Building",
+      "candidate": "Facilities / maintenance issue",
+      "acceptable": [
+        "Facilities / maintenance issue"
+      ],
+      "expected_route": "either"
+    }
+  ]
+}

@@ -63,10 +63,11 @@ LancerSnap is not an emergency-response system. The application must direct user
 | Relational data | PostgreSQL | Persistent records for users/roles, reports, categories, locations, routing rules, status history, AI metadata, duplicate candidates, and notification metadata. |
 | Managed platform | Supabase | Managed authentication, PostgreSQL services, and protected object storage for the prototype. |
 | AI provider | External multimodal AI service: Claude via the Anthropic API (OQ-03 decision, see §10), behind the backend's provider adapter | Analyzes approved report image/note content and returns structured advisory classification, details, priority, and potential-duplicate information. |
+| Bounded decision provider | Jev (TypeSafe System One) via the TypeSafe API (LS-30, see §10), behind the backend's decision adapter | Chooses among **predefined options only** (the active categories or "none of these"; is the evidence sufficient; do photo and note agree) from text evidence, and returns probabilities. Writes no descriptions and names no team or person. |
 | Notifications | Notification service: in-app notifications (OQ-06 decision, see §10), behind a replaceable channel interface | Delivers configured student-facing status updates based on persisted report events. |
 | Location reference | Supported CBU campus location data | Supplies building/location choices in the reporting flow. It is not continuous device tracking. |
 
-The AI provider (OQ-03) and the notification channel (OQ-06) were selected by the project owner (§10). Do not select or hard-code any other provider, credentials, delivery channel, or cost commitment without an approved decision.
+The AI provider (OQ-03), the bounded decision provider (LS-30), and the notification channel (OQ-06) were selected by the project owner (§10). Do not select or hard-code any other provider, credentials, delivery channel, or cost commitment without an approved decision.
 
 ## 4. High-Level Architecture
 
@@ -81,9 +82,11 @@ flowchart LR
     API --> DB[(PostgreSQL / Supabase)]
     API --> Media[Protected Object Storage\nSupabase]
     API --> AI[AI Processing Adapter]
-    AI --> Provider[External Multimodal AI Provider]
+    AI --> Provider[External Multimodal AI Provider<br/>Claude via Anthropic API]
+    AI -->|normalized text evidence| Decision[Bounded Decision Adapter<br/>+ confidence policy]
+    Decision --> Jev[External Bounded Decision Provider<br/>Jev via TypeSafe API]
     API --> Duplicate[Duplicate Detection]
-    API --> Routing[Configurable Routing Engine]
+    Decision -->|auto_route or manual_review| Routing[Configurable Routing Engine]
     Routing --> Config[(Categories, Locations,\nRouting Configuration)]
     Routing --> Queue[Authorized Team / Office Queue]
     Queue --> Staff
@@ -95,7 +98,7 @@ flowchart LR
     Analytics --> DB
 ```
 
-The diagram is logical rather than a deployment topology. Exact API routes, database table names, hosting arrangement, and third-party provider choices are implementation decisions unless separately approved and documented.
+The diagram is logical rather than a deployment topology. **Where things run today:** the mobile app and the FastAPI backend run on the developer's computer (Expo dev server and uvicorn; phones reach them through development tunnels, LS-28). PostgreSQL, authentication, and protected storage are **managed Supabase cloud services**. Claude (Anthropic) and Jev (TypeSafe) are **external managed APIs** called only by the backend. There is no production hosting yet; the AWS App Runner arrangement in the project slides is a plan, not a deployment. Exact API routes, database table names, hosting arrangement, and third-party provider choices are implementation decisions unless separately approved and documented.
 
 ## 5. Component Responsibilities
 
@@ -136,7 +139,19 @@ The diagram is logical rather than a deployment topology. Exact API routes, data
 - Handles provider timeouts, unavailable service, invalid responses, and other failures without losing an otherwise valid report submission.
 - Keeps provider credentials and secrets server-side; never embed them in the mobile application or commit them to the repository.
 
+- **Evidence first (LS-30):** the response separates what the photo visibly shows (`visible_evidence`, in cautious words), how clear the photo is (`photo_quality`), and whether the note agrees (`note_agreement`) from the AI-written `summary`, which is labelled to staff as AI-generated and possibly inaccurate. An unclear photo or a conflicting note always makes the result uncertain.
+
 The AI service is an external dependency, not the system of record and not an authorization authority. It must not independently assign consequential work, change a report's status, resolve a report, or make a safety or administrative decision.
+
+### 5.4a Bounded Decision Layer (LS-30)
+
+Code: `backend/app/decision/` (only `jev.py` imports the TypeSafe SDK; key `TYPESAFE_API_KEY`, server-side only). Full description: [docs/Bounded-Decisions.md](docs/Bounded-Decisions.md).
+
+- Runs only after a **confident** multimodal analysis with a category. It receives text only: the visible evidence, photo quality, the student's note, the campus location name, and the active categories with their administrator descriptions. Never the photo, the AI summary, or the student's identity.
+- Jev chooses among predefined options and returns probabilities. Its answer is validated against the offered options by the backend.
+- `policy.py` is the single place that decides whether automatic routing may continue. It requires the AI and Jev to agree, Jev's probability for the category to reach `DECISION_MIN_PROBABILITY`, the evidence to be sufficient (`DECISION_MIN_EVIDENCE`), and, with a note, consistent (`DECISION_MIN_CONSISTENCY`). Anything else, any failure, or the layer being turned off sends the report to manual review with a recorded reason.
+- Each decision, with its raw probabilities, model, and provider request id, is stored in `ai_decisions` (backend-only) for audit.
+- Jev does **not** route, name teams or people, write descriptions, change status, or override staff. Routing stays the configurable routing engine (§5.6), and a staff-confirmed category always wins.
 
 ### 5.5 Duplicate Detection
 
@@ -233,9 +248,10 @@ The figures are descriptive only, with no predictions or forecasts (SDD §2.4).
 3. The mobile client submits the report to the backend.
 4. The backend validates the authenticated user, input, location, and media reference.
 5. The backend stores the report and protected photograph reference, then returns a report identifier/receipt. A valid report submission must remain possible if the external AI service is unavailable.
-6. When available, the backend requests AI analysis. The response is schema-validated and persisted as advisory information, including uncertainty where applicable.
+6. When available, the backend requests AI analysis. The response is schema-validated and persisted as advisory information, with the observed evidence kept apart from the AI-written summary, including uncertainty where applicable.
+6a. For a confident analysis, the bounded decision layer (§5.4a) chooses a category from the configured list using only the normalized text evidence, and the confidence policy decides whether automatic routing may continue. The decision and its raw probabilities are recorded for audit.
 7. Duplicate detection may identify potentially similar reports; suggestions remain reviewable and do not automatically merge or close reports.
-8. The routing engine applies the active category/location/team configuration. If classification or routing is uncertain, or no valid destination exists, the report enters the configured manual-review path.
+8. The routing engine applies the active category/location/team configuration only when the policy allowed automatic routing. If classification, the bounded decision, or routing is uncertain, failed, conflicting, or missing, or no valid destination exists, the report enters the configured manual-review path.
 9. Authorized staff review the report, AI suggestions, and any duplicate indication, then decide what action to take.
 10. Staff update the report status or resolve the issue. The backend validates the transition and records status history.
 11. The student sees the current persisted status and receives configured status notifications. A notification failure does not erase or alter the saved status.
@@ -297,6 +313,7 @@ The following decisions are intentionally not made by this file because the SDD 
 | OQ-01 | CBU team and category routing | Do not invent official team ownership. Use configurable placeholder/reference data until validated. **LS-16 (project owner, 2026-11-18):** the SDD §1.3 example teams and four example category rules are seeded, every one named "(example, unverified)"; still open until CBU validates. |
 | OQ-02 | Staff workflow integration | Do not assume full integration with existing CBU systems; implement only the approved MVP workflow. |
 | OQ-03 | AI provider and model | **Decided by the project owner (2026-11-16): Claude via the Anthropic API.** The provider stays behind the adapter in `backend/app/ai/` (only `claude.py` imports the SDK); the model is configuration (`AI_MODEL`, default `claude-haiku-5-5` for cost, chosen 2026-11-18), and the key is server-side only (`ANTHROPIC_API_KEY`). Switching providers means adding another adapter. |
+| LS-30 | Bounded decision provider | **Decided by the project owner (2026-12-03): Jev (TypeSafe System One) as a bounded decision layer**, after a professor raised the risk of plausible but unsupported AI descriptions. Behind `DecisionProvider` in `backend/app/decision/` (only `jev.py` imports `typesafe-sdk`, pinned 0.7.6); model `DECISION_MODEL` pinned to `jev-1.14.0`; key server-side only (`TYPESAFE_API_KEY`). Turned off (`DECISION_PROVIDER=disabled`) means **no automatic routing**: every report goes to manual review (owner's choice). Jev receives the AI-observed evidence, the note, the location name, and the category list (owner's choice), never the photo or identity. |
 | OQ-04 | Duplicate detection approach | Evaluate category, location, time, and text first; image similarity is conditional on need and feasibility. |
 | OQ-05 | Campus location reference | Use a supported, maintainable location list; confirm its content and owner. |
 | OQ-06 | Notification provider | **Decided by the project owner (2026-11-29): in-app notifications** (LS-21), with no outside provider, cost, or device registration. The channel stays behind `NotificationChannel` in `backend/app/notifications.py`, so push or email can be added later with an approved decision. |

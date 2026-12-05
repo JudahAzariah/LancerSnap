@@ -235,6 +235,16 @@ a report from being accepted. Choose the provider with `AI_PROVIDER` in
 | `anthropic` | Claude via the Anthropic API. Needs `ANTHROPIC_API_KEY`. | **Every analysis is a paid API call** |
 
 - `ANTHROPIC_API_KEY` is a secret: backend only, never in `mobile/.env`, never in git.
+- **Bounded decisions (LS-30).** `DECISION_PROVIDER` chooses who confirms the
+  category before a report may be routed automatically:
+
+  | `DECISION_PROVIDER` | What happens | Cost |
+  | :--- | :--- | :--- |
+  | `disabled` (default) | No bounded decision, so **no report is routed automatically**: every analyzed report goes to manual review | Free |
+  | `mock` | Fake decisions that pick the first category; for local testing | Free |
+  | `jev` | Jev via the TypeSafe API. Needs `TYPESAFE_API_KEY` (backend only, never in git) | Paid per input token |
+
+  Thresholds and failure behaviour: [Bounded-Decisions.md](Bounded-Decisions.md).
 - `AI_MODEL` defaults to `claude-haiku-5-5`, the lowest-cost current model
   (chosen by the project owner). Another model can be set here without code
   changes.
