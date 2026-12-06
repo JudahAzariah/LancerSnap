@@ -14,6 +14,9 @@ How to run the LancerSnap mobile app and backend locally.
 ## Prerequisites
 
 - **Node.js 22.13 or newer** (required by the Expo SDK used in `mobile/`) and npm
+  - On Windows, the Node 22 installer adds `npm.ps1`. If PowerShell says
+    running scripts is disabled, use `npm.cmd` / `npx.cmd` instead of
+    `npm` / `npx`, or use Git Bash.
 - **Python 3.12 or newer**
 - Git
 
