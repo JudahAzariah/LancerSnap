@@ -199,6 +199,16 @@ def create_report(
 # --- Fake photo storage -------------------------------------------------------
 
 
+def _tiny_jpeg() -> bytes:
+    import io
+
+    from PIL import Image
+
+    output = io.BytesIO()
+    Image.new("RGB", (8, 8), (200, 50, 50)).save(output, format="JPEG")
+    return output.getvalue()
+
+
 class FakeStorage:
     """In-memory stand-in for Supabase Storage. Records what was asked of it."""
 
@@ -209,6 +219,9 @@ class FakeStorage:
         # Files that have actually been "uploaded", by object path.
         self.objects: dict[str, StoredObject] = {}
         self.contents: dict[str, bytes] = {}
+        # LS-31: paths overwritten with a clean copy, and a switch to fail only that step.
+        self.replaced: list[str] = []
+        self.fail_replace = False
 
     def put(
         self,
@@ -220,13 +233,23 @@ class FakeStorage:
         """Simulate the client sending the file through its signed upload link."""
         if data is not None:
             size_bytes = len(data)
-            self.contents[object_path] = data
+        else:
+            # A real (tiny) photo, so submission can clean it (LS-31).
+            data = _tiny_jpeg()
+        self.contents[object_path] = data
         self.objects[object_path] = StoredObject(size_bytes=size_bytes, content_type=content_type)
 
     def download(self, object_path: str) -> bytes:
         if self.fail or object_path not in self.contents:
             raise StorageError("simulated outage")
         return self.contents[object_path]
+
+    def replace(self, object_path: str, data: bytes, content_type: str) -> None:
+        if self.fail or self.fail_replace:
+            raise StorageError("simulated outage")
+        self.replaced.append(object_path)
+        self.contents[object_path] = data
+        self.objects[object_path] = StoredObject(size_bytes=len(data), content_type=content_type)
 
     def get_object(self, object_path: str) -> StoredObject | None:
         if self.fail:

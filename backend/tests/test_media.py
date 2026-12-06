@@ -89,7 +89,17 @@ def test_client_cannot_choose_the_storage_path(
 
 @pytest.mark.parametrize(
     "content_type",
-    ["application/pdf", "image/svg+xml", "text/html", "video/mp4", "image/gif", ""],
+    [
+        "application/pdf",
+        "image/svg+xml",
+        "text/html",
+        "video/mp4",
+        "image/gif",
+        "",
+        # LS-31: HEIC/HEIF cannot be cleaned of metadata; the app converts to JPEG.
+        "image/heic",
+        "image/heif",
+    ],
 )
 def test_unsupported_file_types_are_rejected(
     client: TestClient, db: Db, storage: FakeStorage, content_type: str
@@ -102,7 +112,7 @@ def test_unsupported_file_types_are_rejected(
     assert _media_count(db) == 0
 
 
-@pytest.mark.parametrize("content_type", ["image/png", "image/webp", "image/heic", "IMAGE/JPEG"])
+@pytest.mark.parametrize("content_type", ["image/png", "image/webp", "IMAGE/JPEG"])
 def test_supported_photo_types_are_accepted(
     client: TestClient, db: Db, storage: FakeStorage, content_type: str
 ) -> None:

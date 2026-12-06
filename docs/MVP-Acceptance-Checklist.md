@@ -134,14 +134,21 @@ notification delivery, and assignment history).
 
 ## Observations (not failures)
 
-1. **Stored photos keep the original file's metadata.**
-   - The copy sent to the AI has its metadata removed, and the picker does not
-     pass metadata to the app.
-   - The stored original is the file as uploaded, so it may contain the
-     camera's GPS stamp.
-   - Only authorized people can open it, through a short-lived link, and
-     nothing reads the stamp.
-   - Stripping metadata before upload would be a privacy improvement.
+1. **Stored photos kept the original file's metadata: fixed in LS-31
+   (2026-12-05).**
+   - A read-only check found the camera's GPS position, date, and device in
+     10 of 11 stored photos. All 10 were web uploads of the original file.
+   - The fix works in two places:
+     - **The app** redraws every photo as a new JPEG before upload, so the
+       original never leaves the device and HEIC becomes JPEG.
+     - **The backend** re-encodes each photo again at submission, replaces
+       the stored file, checks the result, and refuses a photo it cannot
+       clean.
+   - The 11 existing photos were cleaned with
+     `scripts/strip_stored_photo_metadata.py` and verified. All 12 stored
+     photos now have no metadata.
+   - Live check: a library photo submitted from an iPhone (RPT-000012) was
+     stored with no EXIF or GPS.
 2. **Teams and routing rules are unverified examples** (OQ-01). Real CBU
    ownership must be confirmed before production.
 3. **Phone testing (LS-28, 2026-12-01).** The owner ran the app on an iPhone

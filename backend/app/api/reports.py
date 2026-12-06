@@ -30,7 +30,14 @@ from app.authz import CurrentProfile, Profile, Role, can_view_report, require_ro
 from app.config import get_settings
 from app.db import Db
 from app.notifications import NotifierDep, commit_and_notify, record_status_change
-from app.storage import ALLOWED_CONTENT_TYPES, MAX_UPLOAD_BYTES, Storage, StorageError
+from app.photo_privacy import PhotoNotCleanable, strip_metadata
+from app.storage import (
+    ALLOWED_CONTENT_TYPES,
+    MAX_UPLOAD_BYTES,
+    Storage,
+    StorageError,
+    StoredObject,
+)
 from app.workflow import is_allowed
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -62,6 +69,37 @@ def _invalid(detail: str) -> HTTPException:
 
 
 PHOTO_NOT_USABLE = "That photo cannot be used for this report. Add the photo again."
+
+
+PHOTO_NOT_CLEANABLE = (
+    "This photo could not be processed. Take a new photo, or choose a JPEG or PNG photo."
+)
+
+
+def _store_clean_copy(storage: Storage, object_path: str) -> StoredObject:
+    """Replace the uploaded photo with a copy that has no location or other metadata (LS-31).
+
+    Done before the report is created, so a report is never accepted with a
+    photo that still carries GPS. A photo that cannot be cleaned is refused;
+    a storage failure means the report is not submitted (the student can retry).
+    """
+    unavailable = HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY,
+        detail="Photo storage is unavailable, so the report was not submitted. Try again.",
+    )
+    try:
+        original = storage.download(object_path)
+    except StorageError:
+        raise unavailable from None
+    try:
+        clean = strip_metadata(original)
+    except PhotoNotCleanable:
+        raise _invalid(PHOTO_NOT_CLEANABLE) from None
+    try:
+        storage.replace(object_path, clean.data, clean.content_type)
+    except StorageError:
+        raise unavailable from None
+    return StoredObject(size_bytes=len(clean.data), content_type=clean.content_type)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -103,6 +141,7 @@ def submit_report(
         raise _invalid("The photo has not finished uploading. Try submitting again.")
     if stored.content_type not in ALLOWED_CONTENT_TYPES or stored.size_bytes > MAX_UPLOAD_BYTES:
         raise _invalid(PHOTO_NOT_USABLE)
+    stored = _store_clean_copy(storage, media["object_path"])
 
     note = body.note or None  # An empty note is stored as no note.
     report = db.execute(

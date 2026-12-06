@@ -20,8 +20,8 @@ ALLOWED_CONTENT_TYPES: dict[str, str] = {
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",
-    "image/heic": "heic",
-    "image/heif": "heif",
+    # HEIC/HEIF are no longer accepted (LS-31): they cannot be cleaned of
+    # metadata here, and the app converts every photo to JPEG before upload.
 }
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # Keep in sync with the bucket's file_size_limit.
 
@@ -55,6 +55,10 @@ class MediaStorage(Protocol):
 
     def download(self, object_path: str) -> bytes:
         """The object's bytes, for server-side processing (AI analysis)."""
+        ...
+
+    def replace(self, object_path: str, data: bytes, content_type: str) -> None:
+        """Overwrite the object with new bytes (LS-31: the metadata-free copy)."""
         ...
 
 
@@ -136,6 +140,19 @@ class SupabaseStorage:
         if len(response.content) > MAX_UPLOAD_BYTES:
             raise StorageError("Stored object is larger than allowed")
         return response.content
+
+    def replace(self, object_path: str, data: bytes, content_type: str) -> None:
+        try:
+            response = httpx.put(
+                f"{self._base}/object/{self._object(object_path)}",
+                headers=self._headers
+                | {"Content-Type": content_type, "x-upsert": "true", "cache-control": "no-cache"},
+                content=data,
+                timeout=30,
+            )
+            response.raise_for_status()
+        except httpx.HTTPError as error:
+            raise StorageError(type(error).__name__) from error
 
 
 def _is_not_found(response: httpx.Response) -> bool:
