@@ -1,5 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 
+import { cleanPhoto } from '@/report/cleanPhoto';
 import { photoProblem, type ReportPhoto, resolveMimeType } from '@/report/photo';
 
 export type PickResult =
@@ -20,20 +21,37 @@ const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
   exif: false,
 };
 
-function toResult(result: ImagePicker.ImagePickerResult): PickResult {
+const NOT_PREPARED = 'This photo could not be prepared. Take a new photo or choose a different one.';
+
+async function toResult(result: ImagePicker.ImagePickerResult): Promise<PickResult> {
   if (result.canceled || result.assets.length === 0) {
     return { status: 'cancelled' };
   }
   const asset = result.assets[0];
-  const photo: ReportPhoto = {
-    uri: asset.uri,
+  // Only the type of the original matters here: it is re-encoded (and scaled
+  // down if large) below, so its file size is not what gets uploaded.
+  const typeProblem = photoProblem({
     mimeType: resolveMimeType(asset.mimeType, asset.uri),
-    fileSize: asset.fileSize ?? null,
-    width: asset.width,
-    height: asset.height,
+    fileSize: null,
+  });
+  if (typeProblem) return { status: 'rejected', message: typeProblem };
+
+  // LS-31: redraw it as a new JPEG, so its metadata (including where it was
+  // taken) never leaves the device. The backend cleans it again on submit.
+  let cleaned;
+  try {
+    cleaned = await cleanPhoto(asset);
+  } catch {
+    return { status: 'rejected', message: NOT_PREPARED };
+  }
+  const photo: ReportPhoto = {
+    uri: cleaned.uri,
+    mimeType: 'image/jpeg',
+    fileSize: null, // Measured when the photo is read for upload.
+    width: cleaned.width,
+    height: cleaned.height,
   };
-  const problem = photoProblem(photo);
-  return problem ? { status: 'rejected', message: problem } : { status: 'picked', photo };
+  return { status: 'picked', photo };
 }
 
 /** Open the camera to take a new photo. Asks for camera access if needed. */

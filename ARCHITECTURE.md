@@ -203,6 +203,7 @@ The SDD defines the statuses `Submitted`, `Assigned`, `In Progress`, `Resolved`,
 - Stores uploaded photographs separately in protected object storage.
 - Keeps media private by default and applies access checks consistent with report permissions.
 - Stores references/metadata for media rather than making uploaded files publicly accessible by default.
+- Stores photos **without camera metadata** (LS-31): the app re-encodes each photo before upload, and the backend re-encodes it again at submission and replaces the stored file, so no GPS position, date, or device information is kept. A photo that cannot be cleaned is refused.
 - Persists report state and status history as the authoritative record.
 
 Exact table names, column types, indexes, constraints, and relationships are to be defined during database implementation and captured in migrations/schema documentation. Do not assume this conceptual file has already selected those details.

@@ -83,6 +83,36 @@ Result: **60 checks, all passing.**
 
 Result: **pass.**
 
+### Photo metadata (LS-31, 2026-12-05)
+
+A camera photo can carry where it was taken (GPS), when, and on which device.
+LancerSnap needs none of that: the location is the campus place the student
+picks.
+
+- **App:** every taken or chosen photo is redrawn as a new JPEG before
+  upload (`mobile/src/report/cleanPhoto.ts`). Its metadata and the original
+  file never leave the device. Photos larger than 2048 px on their longest
+  side are scaled down.
+- **Backend (the authority):** at submission, `backend/app/photo_privacy.py`
+  does the following:
+  - re-encodes the stored photo from its pixels, applying the camera's
+    orientation first and keeping the colour profile;
+  - replaces the uploaded file;
+  - checks that no EXIF, XMP, or comment data remains.
+
+  If the photo cannot be decoded, the report is refused rather than stored
+  with its metadata. HEIC/HEIF uploads are no longer accepted.
+- **Existing photos:** a read-only check found GPS in 10 of 11 stored photos.
+  All 11 were cleaned with `scripts/strip_stored_photo_metadata.py` (dry run
+  by default; `--apply` overwrites and re-checks each one). A second check
+  found 0 of 12 with metadata.
+- **Tests:** `backend/tests/test_photo_privacy.py` and
+  `mobile/src/__tests__/clean-photo.test.ts`.
+- **Live:** an iPhone library photo (RPT-000012) was stored with 0 EXIF tags
+  and no GPS.
+
+Result: **pass.**
+
 ## 3. Secrets (SDD §5.7)
 
 `scripts/secret_scan.py` searches for:

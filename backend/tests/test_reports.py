@@ -97,7 +97,9 @@ def test_submission_attaches_the_photo_with_the_size_storage_really_holds(
     media = db.execute(
         "select report_id, size_bytes from public.report_media where id = %s", (media_id,)
     ).fetchone()
-    assert media == {"report_id": UUID(receipt["id"]), "size_bytes": 48_213}
+    # The size of the stored clean copy (LS-31), as storage really holds it.
+    (path,) = storage.replaced
+    assert media == {"report_id": UUID(receipt["id"]), "size_bytes": len(storage.contents[path])}
 
 
 @pytest.mark.parametrize("note", [None, "", "   "])

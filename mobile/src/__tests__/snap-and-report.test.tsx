@@ -3,6 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 
 import SnapAndReportScreen from '@/app/(app)/report/new';
+import { cleanPhoto } from '@/report/cleanPhoto';
 import { ReportDraftProvider } from '@/report/ReportDraftProvider';
 
 jest.mock('expo-image-picker', () => ({
@@ -11,6 +12,10 @@ jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: jest.fn(),
 }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+// LS-31: every picked photo is re-encoded before preview and upload.
+jest.mock('@/report/cleanPhoto', () => ({ cleanPhoto: jest.fn() }));
+const clean = jest.mocked(cleanPhoto);
+const cleaned = (uri: string) => `${uri}.clean.jpg`;
 
 const picker = jest.mocked(ImagePicker);
 
@@ -48,6 +53,11 @@ function continueButton() {
 beforeEach(() => {
   jest.clearAllMocks();
   picker.requestCameraPermissionsAsync.mockResolvedValue(GRANTED);
+  clean.mockImplementation(async (photo) => ({
+    uri: cleaned(photo.uri),
+    width: photo.width,
+    height: photo.height,
+  }));
 });
 
 describe('Snap & Report', () => {
@@ -81,7 +91,7 @@ describe('Snap & Report', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Choose from library' }));
 
     const preview = await screen.findByLabelText('Preview of the photo for your report');
-    expect(preview.props.source).toEqual({ uri: 'file:///photos/issue.jpg' });
+    expect(preview.props.source).toEqual({ uri: cleaned('file:///photos/issue.jpg') });
     expect(continueButton()).toBeEnabled();
     expect(screen.queryByText('Add a photo to continue.')).toBeNull();
     // Photos only, one at a time, and no photo metadata requested.
@@ -96,7 +106,7 @@ describe('Snap & Report', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Take photo' }));
 
     const preview = await screen.findByLabelText('Preview of the photo for your report');
-    expect(preview.props.source).toEqual({ uri: 'file:///camera/new.jpg' });
+    expect(preview.props.source).toEqual({ uri: cleaned('file:///camera/new.jpg') });
     expect(picker.requestCameraPermissionsAsync).toHaveBeenCalledTimes(1);
   });
 
@@ -110,7 +120,7 @@ describe('Snap & Report', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Choose a different photo' }));
     await waitFor(() =>
       expect(screen.getByLabelText('Preview of the photo for your report').props.source).toEqual({
-        uri: 'file:///photos/better.png',
+        uri: cleaned('file:///photos/better.png'),
       }),
     );
 
@@ -118,7 +128,7 @@ describe('Snap & Report', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Retake photo' }));
     await waitFor(() =>
       expect(screen.getByLabelText('Preview of the photo for your report').props.source).toEqual({
-        uri: 'file:///camera/retake.jpg',
+        uri: cleaned('file:///camera/retake.jpg'),
       }),
     );
   });
@@ -161,13 +171,38 @@ describe('Snap & Report', () => {
     expect(continueButton()).toBeDisabled();
   });
 
-  it('rejects a photo over 10 MB', async () => {
-    picker.launchImageLibraryAsync.mockResolvedValue(asset({ fileSize: 11 * 1024 * 1024 }));
+  it('cleans a large photo instead of rejecting it, and previews the clean copy', async () => {
+    // LS-31: the photo is re-encoded (and scaled down) before upload, so the
+    // original's size no longer matters; the backend checks the uploaded size.
+    picker.launchImageLibraryAsync.mockResolvedValue(
+      asset({ fileSize: 11 * 1024 * 1024, width: 5712, height: 4284 }),
+    );
     await renderScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Choose from library' }));
 
-    expect(await screen.findByText(/larger than 10 MB/)).toBeOnTheScreen();
+    const preview = await screen.findByLabelText('Preview of the photo for your report');
+    expect(preview.props.source).toEqual({ uri: cleaned('file:///photos/issue.jpg') });
+    expect(clean).toHaveBeenCalledWith(expect.objectContaining({ uri: 'file:///photos/issue.jpg' }));
+    expect(continueButton()).toBeEnabled();
+  });
+
+  it('never uses the original when the photo cannot be prepared', async () => {
+    clean.mockRejectedValueOnce(new Error('decode failed'));
+    picker.launchImageLibraryAsync.mockResolvedValue(asset());
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose from library' }));
+
+    expect(await screen.findByText(/could not be prepared/)).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Preview of the photo for your report')).toBeNull();
     expect(continueButton()).toBeDisabled();
+  });
+
+  it('does not try to clean an unsupported file', async () => {
+    picker.launchImageLibraryAsync.mockResolvedValue(asset({ mimeType: 'video/mp4' }));
+    await renderScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Choose from library' }));
+    expect(await screen.findByText(/not supported/)).toBeOnTheScreen();
+    expect(clean).not.toHaveBeenCalled();
   });
 
   it('keeps the current photo when a replacement is rejected', async () => {
@@ -181,7 +216,7 @@ describe('Snap & Report', () => {
 
     expect(await screen.findByText(/not supported/)).toBeOnTheScreen();
     expect(screen.getByLabelText('Preview of the photo for your report').props.source).toEqual({
-      uri: 'file:///photos/issue.jpg',
+      uri: cleaned('file:///photos/issue.jpg'),
     });
     expect(continueButton()).toBeEnabled();
   });
