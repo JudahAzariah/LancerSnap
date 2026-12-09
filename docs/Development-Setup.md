@@ -52,7 +52,9 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 Check it: <http://localhost:8000/health> should return `{"status":"ok"}`.
-Interactive API docs are at <http://localhost:8000/docs>.
+Interactive API docs (`/docs`) are **off by default** (LS-33), because a tunnel
+makes the backend public. To use them locally, set `API_DOCS=true` in
+`backend/.env` and restart; set it back to `false` before starting a tunnel.
 
 Quality checks:
 
@@ -209,8 +211,9 @@ Tested on an iPhone on 2026-12-05.
 - While the tunnel runs, the backend is reachable from the internet.
   - Every endpoint except `/health` still requires a signed-in user. This was
     checked through the tunnel: unsigned and fake-token requests get 401.
-  - FastAPI's API docs page (`/docs`) is also public. It lists the endpoints
-    but returns no data.
+  - The API docs (`/docs`, `/redoc`, `/openapi.json`) are off unless
+    `API_DOCS=true` (LS-33), so they return 404 through the tunnel. Keep it
+    off while tunnelling.
   - Stop the tunnel (Ctrl+C) when you finish testing.
 - The ngrok authtoken stays in ngrok's own config file in your user profile.
   Never put it in `.env`, the repository, or chat.
