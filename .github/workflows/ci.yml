@@ -1,0 +1,120 @@
+# LS-32: run every automated check on each pull request and each push to main.
+#
+# No secrets are used: the tests rely on mocks, keys generated at test time and
+# an in-memory Postgres (PGlite). Nothing here calls Supabase, Claude or Jev.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  backend:
+    name: Backend (ruff, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      # The database tests start PGlite from supabase/, so they need Node and its packages.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: supabase/package-lock.json
+
+      - name: Install the test database packages
+        working-directory: supabase
+        run: npm ci
+
+      - name: Install the backend
+        run: python -m pip install -e ".[dev]"
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Formatting
+        run: ruff format --check .
+
+      - name: Tests
+        run: |
+          python -m pytest -q -rs | tee pytest.log
+          # A skipped test usually means the test database did not start.
+          # Treat it as a failure so those tests cannot silently drop out.
+          if grep -Eq '[0-9]+ skipped' pytest.log; then
+            echo "::error::Some backend tests were skipped; see the summary above."
+            exit 1
+          fi
+
+  app:
+    name: App (typecheck, lint, Jest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # A fresh runner has no Jest cache, so the first screen tests are slow to
+      # load; a longer per-test limit stops that being reported as a failure.
+      - name: Tests
+        run: npx jest --ci --testTimeout=30000
+
+  database:
+    name: Database (migrations, access policies)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: supabase
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: supabase/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Tests
+        run: npm test
