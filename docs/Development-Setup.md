@@ -346,3 +346,25 @@ required); without it, the database tests are skipped.
 The schema is defined by SQL migrations in `supabase/migrations/`. See
 [Database-Schema.md](Database-Schema.md) for what the tables mean, how to apply
 migrations to a Supabase project, and how to run the migration tests.
+
+## Continuous integration (LS-32)
+
+GitHub Actions runs every check on each pull request and each push to `main`
+([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)). The results show
+on the pull request, under **Checks**.
+
+| Job | What it runs | Same as locally |
+| :--- | :--- | :--- |
+| Backend | `ruff check`, `ruff format --check`, `pytest` | `cd backend` |
+| App | typecheck, lint, Jest | `cd mobile && npm run typecheck && npm run lint && npx jest` |
+| Database | migration and access-policy tests | `cd supabase && npm test` |
+
+- **No secrets.** The workflow has read-only access and no repository
+  secrets. Tests use mocks, keys generated at test time, and the in-memory
+  database, so nothing calls Supabase, Claude, or Jev.
+- **Skipped tests fail the backend job.** Locally, the database tests are
+  skipped when `supabase/` packages are missing. In CI, a skip almost always
+  means the test database did not start, so it is treated as a failure.
+- **Jest gets a 30-second per-test limit in CI.** A fresh runner has no Jest
+  cache, so the first screen tests load slowly.
+- A new push to the same branch cancels the run already in progress.
