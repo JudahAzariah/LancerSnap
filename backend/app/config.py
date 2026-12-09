@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     # Comma-separated list of origins allowed to call the API from a browser
     # (Expo web during development). Native mobile clients are not subject to CORS.
     cors_origins: str = "http://localhost:8081"
+    # Serve the interactive API docs (/docs, /redoc, /openapi.json). Off by default
+    # because a tunnel makes the backend public (LS-33); turn on for local work only.
+    api_docs: bool = False
 
     # Supabase project URL, e.g. https://<project-ref>.supabase.co
     supabase_url: str = ""
