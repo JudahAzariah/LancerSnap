@@ -95,6 +95,21 @@ describe('uploadReportPhoto', () => {
     await expect(uploadReportPhoto(PHOTO)).rejects.toThrow('Your account cannot submit reports.');
   });
 
+  it('reads the photo bytes directly, never through a Blob (LS-35)', async () => {
+    const response = new Response(new Uint8Array([9, 8, 7]), {
+      headers: { 'content-type': 'image/jpeg' },
+    });
+    const blob = jest.spyOn(response, 'blob');
+    globalThis.fetch = jest.fn().mockResolvedValue(response);
+
+    await expect(uploadReportPhoto(PHOTO)).resolves.toBe('media-1');
+    expect(blob).not.toHaveBeenCalled();
+    expect(post).toHaveBeenCalledWith('/media/uploads', {
+      content_type: 'image/jpeg',
+      size_bytes: 3,
+    });
+  });
+
   it('rejects an unreadable or empty photo before contacting the backend', async () => {
     globalThis.fetch = jest.fn().mockRejectedValue(new Error('missing file'));
     await expect(uploadReportPhoto(PHOTO)).rejects.toThrow(/could not be read/);

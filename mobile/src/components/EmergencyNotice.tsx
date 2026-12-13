@@ -7,17 +7,25 @@ import { colors, radius } from '@/theme';
  * Emergency boundary (RC-08, DD-09): LancerSnap is a reporting tool and does
  * not dispatch help. Shown wherever a student starts or continues a report.
  */
+const HEADING = 'Not for emergencies';
+const MESSAGE =
+  'LancerSnap does not contact emergency services. If someone is in danger or needs help right away, call 911 or contact campus safety directly.';
+
 export function EmergencyNotice() {
+  // One accessible element (LS-35): a screen reader reads the heading and the
+  // 911 message together as a single alert, so neither can be skipped alone.
   return (
-    <View accessibilityRole="alert" style={styles.box}>
+    <View
+      accessible
+      accessibilityLabel={`${HEADING}. ${MESSAGE}`}
+      accessibilityRole="alert"
+      style={styles.box}
+    >
       <View style={styles.headingRow}>
         <Icon color={colors.warningBorder} name="warning-outline" size={20} />
-        <Text style={styles.heading}>Not for emergencies</Text>
+        <Text style={styles.heading}>{HEADING}</Text>
       </View>
-      <Text style={styles.body}>
-        LancerSnap does not contact emergency services. If someone is in danger or needs help right
-        away, call 911 or contact campus safety directly.
-      </Text>
+      <Text style={styles.body}>{MESSAGE}</Text>
     </View>
   );
 }
