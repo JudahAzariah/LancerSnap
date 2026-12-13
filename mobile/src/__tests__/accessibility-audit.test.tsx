@@ -166,6 +166,17 @@ describe('Emergency boundary (RC-08)', () => {
     expect(box.props.accessibilityRole).toBe('alert');
   });
 
+  it('is read as one alert, heading first, including the 911 message (LS-35)', async () => {
+    await render(<EmergencyNotice />);
+    const box = screen.toJSON() as {
+      props: { accessible?: boolean; accessibilityLabel?: string };
+    };
+    expect(box.props.accessible).toBe(true);
+    expect(box.props.accessibilityLabel).toMatch(
+      /^Not for emergencies\. LancerSnap does not contact emergency services\..*call 911/,
+    );
+  });
+
   it.each([
     'app/(app)/index.tsx',
     'app/(app)/report/new.tsx',

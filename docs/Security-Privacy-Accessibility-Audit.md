@@ -240,9 +240,10 @@ the "Report received" screen. Checked by tests. Pass.
 2. **The development app points at a LAN address** (`EXPO_PUBLIC_API_URL`).
    This is expected for local testing. A deployment needs HTTPS and its own
    address; deployment is not part of this roadmap.
-3. **The emergency notice** is marked as an alert, but its two lines are read
-   as separate items rather than one block. It is still fully readable; it
-   could be grouped later.
+3. **The emergency notice: fixed in LS-35 (2026-12-13).** It was marked as an
+   alert, but its two lines were read as separate items. It is now one
+   accessible element, read as a single alert: the heading, then the 911
+   message.
 4. **Not covered:** phone screen readers (VoiceOver, TalkBack) and real
    devices, because phone testing is deferred (owner decision, 2026-11-17).
    Rate limiting and penetration testing are not in the SDD scope.

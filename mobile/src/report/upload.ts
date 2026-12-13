@@ -33,9 +33,11 @@ async function readPhoto(photo: ReportPhoto): Promise<{ bytes: ArrayBuffer; cont
   let bytes: ArrayBuffer;
   let detectedType: string | null;
   try {
-    const blob = await (await fetch(photo.uri)).blob();
-    detectedType = blob.type || null;
-    bytes = await new Response(blob).arrayBuffer();
+    // Read the bytes directly (LS-35). Going through .blob() first made Expo
+    // copy the photo into React Native's blob store via base64, which is slow.
+    const response = await fetch(photo.uri);
+    detectedType = response.headers.get('content-type') || null;
+    bytes = await response.arrayBuffer();
   } catch {
     throw new UploadError('The photo could not be read from your device. Choose it again.');
   }
