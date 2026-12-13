@@ -310,10 +310,15 @@ routing it.
 
 This is one report, so it shows the behaviour works, not how often it happens.
 
-Possible next steps are owner decisions, and none is made here:
+Possible next steps are owner decisions:
 
-- clarify the overlapping category descriptions, or how hazards relate to
-  categories;
+- ~~clarify the overlapping category descriptions~~: **done in LS-34
+  (2026-12-09).** The owner chose the "injury test": "Potential safety hazard"
+  is for a condition that could injure someone soon, and says to choose it
+  instead of Facilities when that is the main concern; Facilities is for
+  repairs and cleaning that are not likely to hurt someone soon. Thresholds
+  and routing are unchanged. The results above were measured with the old
+  wording and have not been re-run;
 - tune the thresholds on a real labelled set;
 - let Jev's own choice be used when it names "Potential safety hazard",
   because hazards are surfaced as high priority anyway.
